@@ -6,12 +6,12 @@ Medusa.js v2 e-commerce backend handling products, orders, and print shop integr
 ## Tech Stack
 | Package | Version |
 |---|---|
-| @medusajs/medusa | 2.13.x |
-| @medusajs/framework | 2.13.x |
+| @medusajs/medusa | 2.25.7 (all `@medusajs/*` packages on the same version) |
+| @medusajs/framework | 2.25.7 |
 | postgresql | 15+ |
 | redis | 7+ |
-| node | 20+ LTS |
-| zod | 3.x (Medusa requires v3) |
+| node | 22.22+ |
+| zod | 3.x (for our own schemas; Medusa brings its own v4) |
 | axios | latest |
 | @aws-sdk/client-s3 | 3.x |
 
