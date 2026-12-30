@@ -3,17 +3,14 @@ describe("createPrintJobWorkflow", () => {
   const mockCreateForOrder = jest.fn()
   const mockCancel = jest.fn()
 
+  const services = {
+    order: { retrieveOrder: mockRetrieveOrder },
+    printOrder: { createForOrder: mockCreateForOrder, cancel: mockCancel },
+  }
+
   function createMockContainer() {
     return {
-      resolve: jest.fn((name: string) => {
-        if (name === "order") {
-          return { retrieveOrder: mockRetrieveOrder }
-        }
-        if (name === "printOrder") {
-          return { createForOrder: mockCreateForOrder, cancel: mockCancel }
-        }
-        throw new Error(`Unknown service: ${name}`)
-      }),
+      resolve: <K extends keyof typeof services>(name: K) => services[name],
     }
   }
 
