@@ -13,6 +13,19 @@ function renderBaseUrl(): string {
   return (process.env.RENDER_SERVICE_URL || "http://localhost:8001").replace(/\/+$/, "")
 }
 
+/** The upload as it comes in, cut off at the limit whatever length was declared */
+async function* limited(req: AsyncIterable<Buffer>, onExceeded: () => void): AsyncGenerator<Buffer> {
+  let total = 0
+  for await (const chunk of req) {
+    total += chunk.length
+    if (total > MAX_UPLOAD_BYTES) {
+      onExceeded()
+      throw new Error("Upload over the limit")
+    }
+    yield chunk
+  }
+}
+
 type Body = "none" | "json" | "raw"
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
@@ -31,6 +44,7 @@ export async function forward(
   if (process.env.RENDER_API_KEY) headers["X-Api-Key"] = process.env.RENDER_API_KEY
 
   const init: RequestInit & { duplex?: "half" } = { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS) }
+  let tooLarge = false
 
   if (body === "raw") {
     const length = Number(req.headers["content-length"] ?? 0)
@@ -45,7 +59,9 @@ export async function forward(
     }
     headers["Content-Type"] = type
     if (length) headers["Content-Length"] = String(length)
-    init.body = Readable.toWeb(req as unknown as Readable) as unknown as BodyInit
+    init.body = Readable.toWeb(
+      Readable.from(limited(req as unknown as AsyncIterable<Buffer>, () => (tooLarge = true)))
+    ) as unknown as BodyInit
     init.duplex = "half"
   } else if (body === "json") {
     headers["Content-Type"] = "application/json"
@@ -54,14 +70,20 @@ export async function forward(
 
   try {
     const upstream = await fetch(`${renderBaseUrl()}${path}`, init)
+    // Read first: a picture that breaks off must not leave with headers that cache it for a year
+    const content = Buffer.from(await upstream.arrayBuffer())
     const type = upstream.headers.get("content-type")
     if (type) res.setHeader("Content-Type", type)
     // Pictures are asked for with the mockup's version, which goes up with every change
     if (upstream.ok && type?.startsWith("image/") && /[?&]v=\d+/.test(path)) {
       res.setHeader("Cache-Control", "private, max-age=31536000, immutable")
     }
-    res.status(upstream.status).send(Buffer.from(await upstream.arrayBuffer()))
+    res.status(upstream.status).send(content)
   } catch {
+    if (tooLarge) {
+      res.status(413).json({ message: "File too large" })
+      return
+    }
     res.status(502).json({ message: "Preview service unreachable" })
   }
 }

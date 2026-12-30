@@ -8,7 +8,8 @@ type Props = {
   ids: string[]
   mockups: Mockup[]
   colors: GarmentColor[]
-  onIds: (ids: string[]) => void
+  /** Takes a change, not a list: an upload ends long after it began, and the list may have moved on */
+  onIds: (change: (ids: string[]) => string[]) => void
   onChanged: (m: Mockup) => void
 }
 
@@ -31,10 +32,15 @@ export function MockupSide({ side, ids, mockups, colors, onIds, onChanged }: Pro
   const warning = missing(chosen, colors)
 
   function move(id: string, delta: -1 | 1) {
-    const order = chosen.map((m) => m.id)
-    const i = order.indexOf(id)
-    ;[order[i], order[i + delta]] = [order[i + delta], order[i]]
-    onIds(order)
+    // Ids without a photo are not on screen and are dropped, so that every step is a visible one
+    const shown = new Set(chosen.map((m) => m.id))
+    onIds((list) => {
+      const order = list.filter((x) => shown.has(x))
+      const [i, j] = [order.indexOf(id), order.indexOf(id) + delta]
+      if (i < 0 || j < 0 || j >= order.length) return list
+      ;[order[i], order[j]] = [order[j], order[i]]
+      return order
+    })
   }
 
   async function upload(file: File) {
@@ -44,7 +50,7 @@ export function MockupSide({ side, ids, mockups, colors, onIds, onChanged }: Pro
     try {
       const m = await uploadMockup(file, name, MOCKUP_AREA.topOffsetMm[side])
       onChanged(m)
-      onIds([...ids, m.id])
+      onIds((list) => [...list, m.id])
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không tải được ảnh")
     } finally {
@@ -65,7 +71,7 @@ export function MockupSide({ side, ids, mockups, colors, onIds, onChanged }: Pro
             first={i === 0}
             last={i === chosen.length - 1}
             onMove={(d) => move(m.id, d)}
-            onRemove={() => onIds(ids.filter((id) => id !== m.id))}
+            onRemove={() => onIds((list) => list.filter((id) => id !== m.id))}
             onChanged={onChanged}
           />
         ))}
@@ -95,7 +101,10 @@ export function MockupSide({ side, ids, mockups, colors, onIds, onChanged }: Pro
           aria-label={`Thêm ảnh có sẵn, ${SIDE_LABEL[side].toLowerCase()}`}
           className="bg-ui-bg-field h-8 rounded-md border px-2 text-sm"
           value=""
-          onChange={(e) => e.target.value && onIds([...ids, e.target.value])}
+          onChange={(e) => {
+            const id = e.target.value
+            if (id) onIds((list) => (list.includes(id) ? list : [...list, id]))
+          }}
         >
           <option value="">Thêm ảnh có sẵn…</option>
           {unused.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}

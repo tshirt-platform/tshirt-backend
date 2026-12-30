@@ -268,7 +268,7 @@ The storefront saves designs through this service; it is the only place with buc
 
 - Files live at `designs/{designId}/{side}.{kind}` in S3 or R2 (`src/lib/design-storage`), or in `./static` in development
 - Admin downloads the print PNGs through the print package route → brings to print shop
-- Limits: png 40 MB, jpg 10 MB, json 5 MB
+- Limits: png 80 MB, jpg 10 MB, json 5 MB
 - Not yet done: rate limiting the upload route, and clearing files of designs that never became an order
 
 ## Lessons Learned

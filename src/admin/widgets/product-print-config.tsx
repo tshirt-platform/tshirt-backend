@@ -10,8 +10,10 @@ import {
 import { ColorsEditor } from "../components/print-config/ColorsEditor"
 import { MockupSide } from "../components/mockups/MockupSide"
 import { PrintAreaSummary, printAreaError } from "../components/print-config/PrintAreaSummary"
+import { ShirtTypeSelect } from "../components/print-config/ShirtTypeSelect"
 import { SizeChartEditor } from "../components/print-config/SizeChartEditor"
 import { listMockups, saveProductPrintConfig, type Mockup } from "../lib/api"
+import { inferShirtType } from "../lib/shirt-type"
 
 function validate(config: PrintConfigMeta): string | null {
   const sizes = config.size_chart.map((r) => r.size.trim().toLowerCase())
@@ -32,11 +34,14 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 
 const PrintConfigWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) => {
   const stored = useMemo(() => parsePrintConfig(product.metadata?.print_config), [product.metadata])
-  const [config, setConfig] = useState<PrintConfigMeta>(() =>
-    structuredClone(stored ?? DEFAULT_PRINT_CONFIG_META)
-  )
+  const guessed = inferShirtType(product.handle)
+  const [config, setConfig] = useState<PrintConfigMeta>(() => {
+    const start = structuredClone(stored ?? DEFAULT_PRINT_CONFIG_META)
+    return { ...start, shirt_type: stored?.shirt_type ?? guessed }
+  })
   const [mockups, setMockups] = useState<Mockup[]>([])
-  const [saved, setSaved] = useState(() => JSON.stringify(config))
+  // Null until there is something in the database that says what is on screen
+  const [saved, setSaved] = useState(() => (stored?.shirt_type ? JSON.stringify(config) : null))
   const [mockupError, setMockupError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -45,9 +50,9 @@ const PrintConfigWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) =
   }, [])
 
   const error = validate(config)
-  const changed = !stored || JSON.stringify(config) !== saved
-  const setMockupsFor = (side: "front" | "back", ids: string[]) =>
-    setConfig((c) => ({ ...c, mockups: { ...c.mockups, [side]: ids } }))
+  const changed = JSON.stringify(config) !== saved
+  const setMockupsFor = (side: "front" | "back", change: (ids: string[]) => string[]) =>
+    setConfig((c) => ({ ...c, mockups: { ...c.mockups, [side]: change(c.mockups?.[side] ?? []) } }))
   const upsertMockup = useCallback(
     (m: Mockup) =>
       setMockups((list) => (list.some((x) => x.id === m.id) ? list.map((x) => (x.id === m.id ? m : x)) : [m, ...list])),
@@ -77,7 +82,7 @@ const PrintConfigWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) =
         <div>
           <Heading level="h2">Cấu hình in</Heading>
           <Text size="small" className="text-ui-fg-subtle">
-            {stored ? "Số đo của sản phẩm này quyết định khung thiết kế và khổ in." : "Sản phẩm chưa có cấu hình, đang hiển thị số đo mặc định."}
+            {stored || saved ? "Số đo của sản phẩm này quyết định khung thiết kế và khổ in." : "Sản phẩm chưa có cấu hình, đang hiển thị số đo mặc định."}
           </Text>
         </div>
         <div className="flex items-center gap-x-3">
@@ -91,6 +96,10 @@ const PrintConfigWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) =
       )}
 
       <Section title="Số đo áo">
+        <ShirtTypeSelect
+          value={config.shirt_type ?? guessed}
+          onChange={(shirt_type) => setConfig((c) => ({ ...c, shirt_type }))}
+        />
         <SizeChartEditor
           rows={config.size_chart}
           neckFront={config.neck_drop_front_cm}
@@ -124,7 +133,7 @@ const PrintConfigWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) =
                   ids={config.mockups?.[side] ?? []}
                   mockups={mockups}
                   colors={config.colors}
-                  onIds={(ids) => setMockupsFor(side, ids)}
+                  onIds={(change) => setMockupsFor(side, change)}
                   onChanged={upsertMockup}
                 />
               ))}
