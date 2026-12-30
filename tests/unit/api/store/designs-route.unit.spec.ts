@@ -62,7 +62,7 @@ describe("PUT /store/designs/:designId/:side/:kind", () => {
 
   it("turns an oversized upload away by its declared length", async () => {
     const res = makeRes()
-    await PUT(makeReq(PNG, {}, { "content-length": String(41 * 1024 * 1024) }) as never, res as never)
+    await PUT(makeReq(PNG, {}, { "content-length": String(81 * 1024 * 1024) }) as never, res as never)
     expect(res.status).toHaveBeenCalledWith(413)
     expect(storage.put).not.toHaveBeenCalled()
   })
