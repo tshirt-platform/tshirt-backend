@@ -1,12 +1,12 @@
 import { Readable } from "node:stream"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
-const TEMPLATE_ID = /^[a-f0-9]{12}$/
+const MOCKUP_ID = /^[a-f0-9]{12}$/
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024
 const TIMEOUT_MS = 120_000
 
-export function isValidTemplateId(id: unknown): id is string {
-  return typeof id === "string" && TEMPLATE_ID.test(id)
+export function isValidMockupId(id: unknown): id is string {
+  return typeof id === "string" && MOCKUP_ID.test(id)
 }
 
 function renderBaseUrl(): string {
@@ -14,6 +14,7 @@ function renderBaseUrl(): string {
 }
 
 type Body = "none" | "json" | "raw"
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
 /**
  * Passes an admin request on to the render service, which is internal and has no user
@@ -23,7 +24,7 @@ export async function forward(
   req: MedusaRequest,
   res: MedusaResponse,
   path: string,
-  method: "GET" | "POST" | "PUT" | "DELETE",
+  method: Method,
   body: Body = "none"
 ): Promise<void> {
   const headers: Record<string, string> = {}
@@ -55,27 +56,31 @@ export async function forward(
     const upstream = await fetch(`${renderBaseUrl()}${path}`, init)
     const type = upstream.headers.get("content-type")
     if (type) res.setHeader("Content-Type", type)
+    // Pictures are asked for with the mockup's version, which goes up with every change
+    if (upstream.ok && type?.startsWith("image/") && /[?&]v=\d+/.test(path)) {
+      res.setHeader("Cache-Control", "private, max-age=31536000, immutable")
+    }
     res.status(upstream.status).send(Buffer.from(await upstream.arrayBuffer()))
   } catch {
     res.status(502).json({ message: "Preview service unreachable" })
   }
 }
 
-/** Runs the forward for a route with a template id in the path */
-export function templateRoute(
+/** Runs the forward for a route with a mockup id in the path */
+export function mockupRoute(
   suffix: string,
-  method: "GET" | "PUT" | "POST" | "DELETE",
+  method: Method,
   body: Body = "none"
 ) {
   return async (req: MedusaRequest, res: MedusaResponse) => {
     const { id } = req.params
-    if (!isValidTemplateId(id)) {
-      res.status(404).json({ message: "Template not found" })
+    if (!isValidMockupId(id)) {
+      res.status(404).json({ message: "Mockup not found" })
       return
     }
     // The query string goes along (?hex=..&width=..); the service validates it
     const url = req.url ?? ""
     const query = url.includes("?") ? url.slice(url.indexOf("?")) : ""
-    await forward(req, res, `/templates/${id}${suffix}${query}`, method, body)
+    await forward(req, res, `/mockups/${id}${suffix}${query}`, method, body)
   }
 }
