@@ -1,3 +1,4 @@
+import { isValidMockupId } from "../../../src/api/admin/mockups/proxy"
 import {
   derivePrintArea,
   parsePrintConfig,
@@ -133,6 +134,14 @@ describe("Seed Data", () => {
     it("covers every colour the variants use", () => {
       const names = buildPrintConfig(PRODUCTS[0]).colors.map((c) => c.name)
       expect(names.sort()).toEqual([...COLORS].sort())
+    })
+
+    it("puts photos of people in T-shirts on T-shirts only", () => {
+      for (const p of PRODUCTS) {
+        const { mockups } = buildPrintConfig(p)
+        if (p.shirtType !== "tshirt") expect(mockups).toBeUndefined()
+        else for (const id of [...mockups!.front!, ...mockups!.back!]) expect(isValidMockupId(id)).toBe(true)
+      }
     })
 
     it("gives each garment type its own collar depth", () => {

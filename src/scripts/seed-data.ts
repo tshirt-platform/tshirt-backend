@@ -116,6 +116,12 @@ const NECK_DROP_CM: Record<ShirtType, { front: number; back: number }> = {
   hoodie: { front: 10, back: 4 },
 }
 
+/** The ready-made mockups tshirt-render comes with (starter/sides.json there). All of them are T-shirts */
+export const STARTER_MOCKUPS = {
+  front: ["7c6af241e0a5", "53dd235298ff", "fb83cdf5934f", "11bdd5b3641d", "bf241e81dc0c"],
+  back: ["851a093a5b26", "284dfc59a374"],
+}
+
 export function buildPrintConfig(product: Pick<ProductDef, "shirtType">): PrintConfigMeta {
   const drop = NECK_DROP_CM[product.shirtType]
   return {
@@ -123,5 +129,6 @@ export function buildPrintConfig(product: Pick<ProductDef, "shirtType">): PrintC
     shirt_type: product.shirtType,
     neck_drop_front_cm: drop.front,
     neck_drop_back_cm: drop.back,
+    ...(product.shirtType === "tshirt" ? { mockups: STARTER_MOCKUPS } : {}),
   }
 }

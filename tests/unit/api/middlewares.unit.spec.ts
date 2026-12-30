@@ -19,13 +19,11 @@ describe("api middlewares", () => {
     const raw = routes.filter((r) => r.bodyParser === false).map((r) => `${(r.methods ?? r.method)?.join(",")}:${r.matcher}`)
     expect(raw.sort()).toEqual([
       "POST:/admin/mockups",
-      "PUT:/admin/mockups/:id/mask",
-      "PUT:/admin/mockups/:id/occlusion",
       "PUT:/store/designs/:designId/:side/:kind",
     ])
   })
 
-  it("keeps the JSON parser on the quad route", () => {
-    expect(routes.some((r) => String(r.matcher).includes("quad") && r.bodyParser === false)).toBe(false)
+  it("keeps the JSON parser on the corrections route", () => {
+    expect(routes.some((r) => String(r.matcher).includes("hints") && r.bodyParser === false)).toBe(false)
   })
 })

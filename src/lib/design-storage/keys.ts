@@ -5,7 +5,8 @@ export type Side = (typeof SIDES)[number]
 
 /** What each design file is: the print PNG, the editor scene, and the flat preview */
 export const KINDS = {
-  png: { contentType: "image/png", maxBytes: 40 * 1024 * 1024 },
+  // 35 x 50 cm at 300 DPI: a photo that fills it comes to 40-60 MB
+  png: { contentType: "image/png", maxBytes: 80 * 1024 * 1024 },
   json: { contentType: "application/json", maxBytes: 5 * 1024 * 1024 },
   jpg: { contentType: "image/jpeg", maxBytes: 10 * 1024 * 1024 },
 } as const
