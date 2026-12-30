@@ -1,5 +1,6 @@
 import type { DesignSide } from "@tshirt-platform/shared"
 import type { Mesh } from "./mesh"
+import { preparePhoto } from "./photo"
 
 export type HintKind = "shirt" | "not_shirt" | "front"
 /** One region a person drew to correct the cut-out; corners are 0..1 of the photo */
@@ -69,7 +70,7 @@ export async function listMockups(): Promise<Mockup[]> {
 /** Splits the photo and places the print by itself; takes some ten seconds */
 export async function uploadMockup(file: File, name: string, topOffsetMm: number): Promise<Mockup> {
   const form = new FormData()
-  form.set("image", file)
+  form.set("image", await preparePhoto(file), "photo.jpg")
   form.set("name", name)
   form.set("top_offset_mm", String(topOffsetMm))
   return (await call("/admin/mockups", { method: "POST", body: form })).json()
