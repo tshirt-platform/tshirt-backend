@@ -280,6 +280,28 @@ The storefront saves designs through this service; it is the only place with buc
 - Limits: png 80 MB, jpg 10 MB, json 5 MB
 - Not yet done: rate limiting the upload route, and clearing files of designs that never became an order
 
+## Payments (COD, deposit, bank transfer through SePay)
+
+Set up in Cài đặt > Thanh toán; nothing goes into `.env` (keys are encrypted in `shop-settings`, group `payments`).
+Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, `pp_sepay_full`.
+
+| Method | Route | Action |
+|---|---|---|
+| GET | `/store/payment-options` | Ways to pay that are on |
+| GET | `/store/transfer-payments/:orderId` | What an order still has to transfer; polled by the payment page |
+| POST | `/webhooks/sepay` | SePay reports a transaction (HMAC or API key). Refuses everything while no key is set |
+| GET, POST | `/admin/transfers/settings`, POST `/test`, POST `/sync` | Settings, self test, reconcile now |
+| GET, POST | `/admin/transfers/transactions[/:id]` | Transactions; assign one to an order, set it aside |
+| POST | `/admin/print-board/:orderId/payment` | An admin confirms money received, or given back |
+
+- `src/modules/bank-transfer` is the ledger and the truth: one `transfer_payment` per order, one `bank_transaction` per transfer.
+  Never store a running total: received = max(matched transactions, confirmed by hand, captured in Medusa)
+- Every write to the ledger takes one Postgres advisory lock (`ledger-lock.ts`); that is what stops double counting
+- Medusa's captures follow from the ledger (`src/lib/transfer/settle.ts`), one at a time. A failed one is retried by the 15 minute job
+- An order is not printed until `released_at` is set. Medusa's "refund" only writes a record: money goes back by hand (`to_return`)
+- `SEPAY_API_URL` points reconciliation at a stand-in for tests
+- `pnpm test:integration:modules` runs the ledger against a real Postgres (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`)
+
 ## Print Setup per Product
 
 Stored at `product.metadata.print_config` and edited in the "Cấu hình in" widget (`src/admin/widgets/product-print-config.tsx`): type, measurements, print method, quality and one frame per side.
