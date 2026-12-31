@@ -117,6 +117,17 @@ describe("ShopStorage", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it("reads a template's picture from a former address, when it is one", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => undefined)
+    const storage = new ShopStorage(planStorage(setting(), { NODE_ENV: "production" }))
+    const key = "design-templates/5b1c0b0e-0000-4000-8000-000000000000.webp"
+    fetchMock.mockImplementation(async () => new Response("RIFF\0\0\0\0WEBPVP8 "))
+    expect((await storage.get(key))?.toString("latin1", 8, 12)).toBe("WEBP")
+    fetchMock.mockImplementation(async () => new Response("<html>for sale</html>"))
+    expect(await storage.get(key)).toBeNull()
+    expect(await storage.get("design-templates/other.svg")).toBeNull()
+  })
+
   it("skips an address that is none, and says so", () => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined)
     const storage = new ShopStorage(planStorage(setting(), { ...ENV, S3_PUBLIC_URL: "pub-x.r2.dev" }))

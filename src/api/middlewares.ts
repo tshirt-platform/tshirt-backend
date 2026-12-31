@@ -18,6 +18,9 @@ export default defineMiddlewares({
     },
     { matcher: "/admin/storage-settings*", middlewares: [adminAuth] },
     { matcher: "/admin/private-files*", middlewares: [adminAuth] },
+    { matcher: "/admin/design-templates*", middlewares: [adminAuth] },
+    // A template's picture is sent as raw bytes
+    { matcher: "/admin/design-templates/files", method: ["POST"], bodyParser: false },
     // Uploads are streamed to the render service, so the body must stay unparsed
     { matcher: "/admin/mockups", method: ["POST"], bodyParser: false },
     // Every outline drawn so far is sent again; at the render service's limits that is about 400 KB

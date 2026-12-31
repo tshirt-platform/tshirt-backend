@@ -1,11 +1,11 @@
 import type { Readable } from "node:stream"
 import { download, DownloadError } from "../download"
-import { isDesignKey, type Kind } from "./keys"
+import { isDesignKey } from "./keys"
 import { LocalDesignStorage, localAddress, localRoot } from "./local"
 import type { StoragePlan } from "./plan"
 import { S3DesignStorage } from "./s3"
 import { cleanAddress, type FileStore } from "./storage"
-import { checkDesignFile } from "./validate"
+import { checkStoredFile } from "./validate"
 
 export class StorageNotConfiguredError extends Error {
   constructor(locked: boolean) {
@@ -30,7 +30,7 @@ async function readPublic(address: string, key: string): Promise<Buffer | null> 
     if (e instanceof DownloadError && MISSING.includes(e.status)) return null
     throw e
   }
-  const problem = checkDesignFile(key.slice(key.lastIndexOf(".") + 1) as Kind, bytes)
+  const problem = checkStoredFile(key, bytes)
   if (problem) console.warn(`[storage] ${address}/${key} is not used: ${problem}`)
   return problem ? null : bytes
 }

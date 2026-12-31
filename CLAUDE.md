@@ -312,6 +312,16 @@ npx medusa exec ./src/scripts/seed.ts                  # only adds products that
 npx medusa exec ./src/scripts/backfill-print-config.ts # adds a print setup and photos where there are none
 ```
 
+## Design Templates
+
+Ready-made designs customers start from, edited on the "Mẫu thiết kế" page (`src/admin/routes/design-templates/`) and kept by the `design-template` module.
+- Either lettering (`lines`) or a picture. Rules for lines, pictures and file keys are in `src/lib/design-templates/`
+- Only the store draws lettering. The admin page shows its `/template-preview` in a frame (`usePreviewFrame.ts`), found through `STORE_CORS`. Never draw it a second time here; without the store the page still saves, without a small picture
+- `TEMPLATE_FONTS` repeats the labels of `DESIGN_FONTS` in tshirt-store: a new font has to be added in both
+- Pictures are served through `/store/design-templates/:id/(picture|thumb)`, never from the bucket, so a canvas can read them without CORS. A key never changes what it shows
+- The first seven come from `src/migration-scripts/seed-design-templates.ts` (once per database; deleted ones stay deleted). Their pictures are in `assets/`, which `pnpm build` copies into the build: a bare `medusa build` leaves them out
+- Orders and saved designs carry their own copy and do not depend on a template
+
 ## Lessons Learned
 
 ### defineLink — Custom module `linkable` is empty at import time

@@ -9,27 +9,13 @@ import {
   readDesignFile,
 } from "../../../../../../lib/design-storage"
 import { clientKey, createRateLimiter } from "../../../../../../lib/rate-limit"
+import { readBody } from "../../../../../../lib/read-body"
 
 // A save uploads up to six files (png, scene and preview for two sides)
 const uploadLimiter = createRateLimiter(60, 10 * 60 * 1000)
 
 // Generous: opening a cart full of designs reads two files for each side
 const readLimiter = createRateLimiter(600, 10 * 60 * 1000)
-
-/** Collects the request body, giving up as soon as it passes the limit instead of buffering it all */
-async function readBody(req: MedusaRequest, maxBytes: number): Promise<Buffer | null> {
-  const declared = Number(req.headers["content-length"] ?? 0)
-  if (declared > maxBytes) return null
-
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req as unknown as AsyncIterable<Buffer>) {
-    size += chunk.length
-    if (size > maxBytes) return null
-    chunks.push(chunk)
-  }
-  return Buffer.concat(chunks)
-}
 
 /**
  * The storefront saves a design here; this service is the only thing that holds

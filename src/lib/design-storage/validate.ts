@@ -1,4 +1,4 @@
-import type { Kind } from "./keys"
+import { KINDS, type Kind } from "./keys"
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff])
@@ -26,4 +26,13 @@ export function checkDesignFile(kind: Kind, bytes: Buffer): string | null {
       }
     }
   }
+}
+
+const isWebp = (bytes: Buffer): boolean => bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP"
+
+/** For bytes from a place this shop no longer controls: a design file, or the picture of a template */
+export function checkStoredFile(key: string, bytes: Buffer): string | null {
+  const type = key.slice(key.lastIndexOf(".") + 1)
+  if (type === "webp") return isWebp(bytes) ? null : "Not a WebP image"
+  return Object.prototype.hasOwnProperty.call(KINDS, type) ? checkDesignFile(type as Kind, bytes) : "Not a file of this shop"
 }
