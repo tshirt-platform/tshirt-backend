@@ -126,6 +126,7 @@ export function createDesignStorage(env: NodeJS.ProcessEnv = process.env): Desig
 
 let cached: DesignStorage | null = null
 
-export function getDesignStorage(): DesignStorage {
+/** Asynchronous because the shop can choose its bucket in the admin, which lives in the database */
+export async function getDesignStorage(): Promise<DesignStorage> {
   return (cached ??= createDesignStorage())
 }

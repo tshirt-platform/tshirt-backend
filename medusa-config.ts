@@ -24,5 +24,6 @@ module.exports = defineConfig({
   },
   modules: [
     { resolve: "./src/modules/print-order" },
+    { resolve: "./src/modules/shop-settings" },
   ],
 })

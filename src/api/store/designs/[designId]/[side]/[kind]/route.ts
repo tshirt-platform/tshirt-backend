@@ -58,7 +58,7 @@ export async function PUT(req: MedusaRequest, res: MedusaResponse): Promise<void
   }
 
   try {
-    const url = await getDesignStorage().put(designKey(ref), body, contentType)
+    const url = await (await getDesignStorage()).put(designKey(ref), body, contentType)
     res.status(201).json({ url })
   } catch (e) {
     console.error("[design-storage] upload failed:", e)
@@ -78,7 +78,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   }
 
   try {
-    const bytes = await getDesignStorage().get(designKey(ref))
+    const bytes = await (await getDesignStorage()).get(designKey(ref))
     if (!bytes) {
       res.status(404).json({ message: "Not found" })
       return
