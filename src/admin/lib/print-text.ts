@@ -74,8 +74,8 @@ export function qualityErrors(s: PrintSetup): QualityErrors {
   const { min, max } = PRINT_DPI_RANGE
   return {
     ...(s.dpi < min || s.dpi > max ? { dpi: `Từ ${min} đến ${max}.` } : {}),
-    ...(s.min_image_dpi <= 0 ? { min_image_dpi: "Phải lớn hơn 0." } : {}),
+    ...(!(s.min_image_dpi > 0 && s.min_image_dpi <= max) ? { min_image_dpi: `Từ 1 đến ${max}.` } : {}),
     ...(!(s.min_line_mm >= 0 && s.min_line_mm <= MAX_LINE_MM) ? { min_line_mm: `Từ 0 đến ${MAX_LINE_MM}.` } : {}),
-    ...(s.max_colors !== null && !(Number.isInteger(s.max_colors) && s.max_colors >= 1) ? { max_colors: "Phải là số nguyên từ 1 trở lên." } : {}),
+    ...(s.max_colors !== null && !(Number.isInteger(s.max_colors) && s.max_colors >= 1 && s.max_colors <= 100) ? { max_colors: "Phải là số nguyên từ 1 đến 100." } : {}),
   }
 }

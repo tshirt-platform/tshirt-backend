@@ -57,9 +57,11 @@ export function drawPlacement(spec: PrintSpec, plan: PrintPlan, config: PrintCon
       `<text x="${lx}" y="${ly + font * 0.35}" text-anchor="${anchor}" font-size="${font}" font-weight="700" fill="#111">${text}</text>`
     )
   }
+  // Two tips do not fit on a short distance, and drawn over each other they cannot be read
+  const tips = (length: number) => (length < line * 32 ? "" : 'marker-start="url(#tip)" marker-end="url(#tip)"')
   const arrow = (x1: number, y1: number, x2: number, y2: number) =>
     `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#fff" stroke-width="${line * 5}"/>` +
-    `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${INK}" stroke-width="${line * 2}" marker-start="url(#tip)" marker-end="url(#tip)"/>`
+    `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${INK}" stroke-width="${line * 2}" ${tips(Math.abs(x2 - x1) + Math.abs(y2 - y1))}/>`
   const guide = (d: string) =>
     `<path d="${d}" stroke="#fff" stroke-width="${line * 2.5}"/>` +
     `<path d="${d}" stroke="${INK}" stroke-width="${line}" stroke-dasharray="${line * 5} ${line * 4}"/>`

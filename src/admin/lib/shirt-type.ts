@@ -9,16 +9,6 @@ export const SHIRT_TYPE_LABEL: Record<ShirtType, string> = {
   other: "Khác: tạp dề, khăn, vỏ gối…",
 }
 
-/** For products whose configuration does not say; the storefront guesses the same way */
-export function inferShirtType(handle: string | null | undefined): ShirtType {
-  const h = (handle ?? "").toLowerCase()
-  if (h.includes("hoodie")) return "hoodie"
-  if (h.includes("polo")) return "polo"
-  if (h.includes("tote") || h.includes("tui-vai")) return "tote"
-  if (h.includes("longsleeve") || h.includes("long-sleeve") || h.includes("dai-tay")) return "longsleeve"
-  return "tshirt"
-}
-
 export type GarmentWords = {
   /** The thing itself: "thân áo rộng 48 cm" */
   body: string

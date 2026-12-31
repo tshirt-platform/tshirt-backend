@@ -3,6 +3,7 @@ import type { AdminProduct } from "@medusajs/framework/types"
 import { toast } from "@medusajs/ui"
 import { useQueryClient } from "@tanstack/react-query"
 import {
+  inferShirtType,
   parsePrintConfig,
   suggestPrintSetup,
   toGarmentMeasurements,
@@ -16,7 +17,6 @@ import {
   configToSave, copyPrint, currentSetup, formError, measurementKey, measurementsOf, startConfig, switchMethod, switchType, type Measurements,
 } from "../../lib/print-form"
 import { methodName } from "../../lib/print-text"
-import { inferShirtType } from "../../lib/shirt-type"
 
 /** Something the form did by itself, with the way back */
 export type Notice = { place: "method" | "frames"; text: string; before: PrintConfigMeta }
@@ -45,9 +45,9 @@ export function usePrintForm(product: AdminProduct) {
     const [now, next] = [JSON.stringify(config), fresh()]
     const text = JSON.stringify(next)
     setLoaded({ stored, text })
-    if (now === loaded.text || now === saved) {
+    setSaved(stored?.shirt_type ? text : null)
+    if (now === (saved ?? loaded.text)) {
       setConfig(next)
-      setSaved(stored?.shirt_type ? text : null)
       setSeenWith(measurementKey(next))
     }
   }

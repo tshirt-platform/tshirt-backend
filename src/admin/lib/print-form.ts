@@ -74,7 +74,7 @@ const shirtMeasurements = (sizes: string[]): Measurements => ({
   ...measurementsOf(DEFAULT_PRINT_CONFIG_META),
   size_chart:
     sizes.length > 0
-      ? sizes.map((size) => ({ ...(DEFAULT_SIZE_CHART.find((r) => r.size === size) ?? DEFAULT_SIZE_CHART[0]), size }))
+      ? sizes.map((size) => ({ ...(DEFAULT_SIZE_CHART.find((r) => r.size === size.replace("2XL", "XXL")) ?? DEFAULT_SIZE_CHART[0]), size }))
       : DEFAULT_SIZE_CHART,
 })
 
