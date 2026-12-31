@@ -30,8 +30,8 @@ beforeEach(() => {
     async (f: { order_id?: string | string[] }, c: { skip?: number; take: number }) =>
       jobs.filter((j) => !f.order_id || [f.order_id].flat().includes(j.order_id)).slice(c.skip ?? 0, (c.skip ?? 0) + c.take)
   )
-  store.updatePrintJobs.mockReset().mockImplementation(async ({ selector, data }: { selector: { id: string[] }; data: object }) => {
-    for (const j of jobs) if (selector.id.includes(j.id)) Object.assign(j, data)
+  store.updatePrintJobs.mockReset().mockImplementation(async ({ selector, data }: { selector: { id: string[]; status?: string[] }; data: object }) => {
+    for (const j of jobs) if (selector.id.includes(j.id) && (selector.status ?? [j.status]).includes(j.status)) Object.assign(j, data)
   })
   query.graph.mockReset().mockImplementation(async ({ filters }: { filters: { id: string[] } }) => ({
     data: ["order_01A", "order_01B", "order_01C"].filter((id) => filters.id.includes(id)).map((id, i) => ({
@@ -89,7 +89,7 @@ describe("POST /admin/print-board/:orderId", () => {
     expect(code).toBe(200)
     expect(body.order.status).toBe("proof_approved")
     expect(store.updatePrintJobs).toHaveBeenCalledTimes(1)
-    expect(store.updatePrintJobs).toHaveBeenCalledWith({ selector: { id: ["pj_1", "pj_2"] }, data: { status: "proof_approved" } })
+    expect(store.updatePrintJobs).toHaveBeenCalledWith({ selector: { id: ["pj_1", "pj_2"], status: ["pending"] }, data: { status: "proof_approved" } })
   })
 
   it("stores a trimmed tracking number, and none when it is left empty", async () => {
@@ -98,6 +98,15 @@ describe("POST /admin/print-board/:orderId", () => {
     jobs[2].status = "processing"
     await post("order_01B", { status: "shipped", tracking_number: "  " })
     expect(store.updatePrintJobs.mock.calls[1][0].data).toEqual({ status: "shipped" })
+  })
+
+  it("leaves a job alone that someone else cancelled in the meantime", async () => {
+    const write = store.updatePrintJobs.getMockImplementation()
+    store.updatePrintJobs.mockImplementation((input: object) => {
+      jobs[3].status = "cancelled"
+      return write?.(input)
+    })
+    expect((await post("order_01C", { status: "proof_approved" })).body.order.status).toBe("cancelled")
   })
 
   it("writes nothing when the step is refused", async () => {

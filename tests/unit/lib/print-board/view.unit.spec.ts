@@ -48,6 +48,12 @@ describe("toBoardOrder", () => {
     expect(toBoardOrder(online, jobs).cod_total).toBeNull()
   })
 
+  it("asks for no cash for a cancelled order, and for it again after a refund", () => {
+    expect(toBoardOrder({ ...order, status: "canceled" }, jobs).cod_total).toBeNull()
+    const refunded = { ...order, total: 300000, payment_collections: [{ captured_amount: 200000, refunded_amount: 200000 }] }
+    expect(toBoardOrder(refunded, jobs).cod_total).toBe(300000)
+  })
+
   it("copes with an order that has no address, items or payment", () => {
     const bare = toBoardOrder({ id: "o", display_id: 1, created_at: order.created_at, currency_code: "vnd", status: "canceled" }, [])
     expect(bare).toMatchObject({ order_canceled: true, items: [], jobs: [], cod_total: null, customer: { name: "", address: "" } })

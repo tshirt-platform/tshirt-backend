@@ -4,7 +4,7 @@ import { saveTracking, type BoardOrder } from "../../lib/print-board"
 import { ShipPrompt } from "./ShipPrompt"
 
 /** The order's tracking number, which can be corrected while it is on its way */
-export function TrackingLine({ order, onChanged }: { order: BoardOrder; onChanged: () => void }) {
+export function TrackingLine({ order, onChanged }: { order: BoardOrder; onChanged: () => void | Promise<void> }) {
   const [editing, setEditing] = useState(false)
   const numbers = [...new Set(order.jobs.map((j) => j.tracking_number).filter(Boolean))]
   const shipped = order.jobs.filter((j) => j.status === "shipped")
@@ -18,7 +18,7 @@ export function TrackingLine({ order, onChanged }: { order: BoardOrder; onChange
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Không sửa được mã vận đơn")
     } finally {
-      onChanged()
+      await onChanged()
     }
   }
 

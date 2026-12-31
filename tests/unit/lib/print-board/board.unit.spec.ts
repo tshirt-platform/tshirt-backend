@@ -32,12 +32,12 @@ describe("groupByOrder", () => {
 
 describe("planMove", () => {
   it("moves every live job and leaves cancelled ones alone", () => {
-    expect(planMove(jobs("pending", "cancelled", "pending"), "proof_approved")).toEqual({ ids: ["pj_1", "pj_3"] })
+    expect(planMove(jobs("pending", "cancelled", "pending"), "proof_approved")).toEqual({ ids: ["pj_1", "pj_3"], from: ["pending"] })
   })
 
   it("moves only the jobs directly before the target", () => {
-    expect(planMove(jobs("pending", "proof_approved"), "proof_approved")).toEqual({ ids: ["pj_1"] })
-    expect(planMove(jobs("pending", "proof_approved"), "processing")).toEqual({ ids: ["pj_2"] })
+    expect(planMove(jobs("pending", "proof_approved"), "proof_approved")).toEqual({ ids: ["pj_1"], from: ["pending"] })
+    expect(planMove(jobs("pending", "proof_approved"), "processing")).toEqual({ ids: ["pj_2"], from: ["proof_approved"] })
   })
 
   it("refuses when no job can take the step, naming both steps", () => {
@@ -47,7 +47,7 @@ describe("planMove", () => {
   })
 
   it("cancels the whole order or nothing", () => {
-    expect(planMove(jobs("pending", "processing"), "cancelled")).toEqual({ ids: ["pj_1", "pj_2"] })
+    expect(planMove(jobs("pending", "processing"), "cancelled")).toEqual({ ids: ["pj_1", "pj_2"], from: ["pending", "processing"] })
     expect(planMove(jobs("processing", "shipped"), "cancelled")).toEqual({ error: expect.stringContaining("không huỷ được") })
   })
 

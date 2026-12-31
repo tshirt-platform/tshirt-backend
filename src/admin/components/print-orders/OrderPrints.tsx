@@ -24,7 +24,7 @@ const Row = ({ item, jobs, order }: { item?: BoardItem; jobs: BoardJob[]; order:
 )
 
 /** The order's lines, each with the sides printed on it */
-export function OrderPrints({ order, onChanged }: { order: BoardOrder; onChanged: () => void }) {
+export function OrderPrints({ order, onChanged }: { order: BoardOrder; onChanged: () => void | Promise<void> }) {
   const known = new Set(order.items.map((i) => i.id))
   // Jobs made before lines were recorded, or whose line was edited away
   const loose = order.jobs.filter((j) => !j.order_item_id || !known.has(j.order_item_id))

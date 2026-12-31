@@ -7,13 +7,15 @@ export function useBoard(status: string, q: string, page: number) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const latest = useRef(0)
+  // Read when a request starts: an action begun on one tab may finish on another
+  const filter = useRef({ status, q, page })
 
   const reload = useCallback(async () => {
     // A slow answer to an earlier filter must not replace a newer one
     const request = ++latest.current
     setLoading(true)
     try {
-      const result = await fetchBoard({ status, q, page })
+      const result = await fetchBoard(filter.current)
       if (request !== latest.current) return
       setData(result)
       setError(null)
@@ -22,11 +24,12 @@ export function useBoard(status: string, q: string, page: number) {
     } finally {
       if (request === latest.current) setLoading(false)
     }
-  }, [status, q, page])
+  }, [])
 
   useEffect(() => {
+    filter.current = { status, q, page }
     void reload()
-  }, [reload])
+  }, [status, q, page, reload])
 
   return { data, error, loading, reload }
 }

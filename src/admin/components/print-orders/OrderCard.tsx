@@ -5,7 +5,7 @@ import { OrderActions } from "./OrderActions"
 import { OrderPrints } from "./OrderPrints"
 import { PrintStatus } from "./PrintStatus"
 
-export function OrderCard({ order, onChanged }: { order: BoardOrder; onChanged: () => void }) {
+export function OrderCard({ order, onChanged }: { order: BoardOrder; onChanged: () => void | Promise<void> }) {
   const { customer } = order
   return (
     <Container className="divide-y p-0" data-order={order.display_id}>

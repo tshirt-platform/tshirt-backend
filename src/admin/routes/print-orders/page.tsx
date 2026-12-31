@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ArrowPath, Swatch } from "@medusajs/icons"
@@ -16,6 +16,7 @@ const PrintOrdersPage = () => {
   const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1)
   const { data, error, loading, reload } = useBoard(status, q, page)
   const [search, setSearch] = useState(q)
+  const asked = useRef(q)
   const pages = data ? Math.max(1, Math.ceil(data.count / PAGE_SIZE)) : 1
 
   function show(change: { status?: string; q?: string; page?: number }) {
@@ -30,9 +31,19 @@ const PrintOrdersPage = () => {
   useEffect(() => {
     const text = search.trim()
     if (text === q) return
-    const timer = setTimeout(() => show({ q: text }), 350)
+    const timer = setTimeout(() => {
+      asked.current = text
+      show({ q: text })
+    }, 350)
     return () => clearTimeout(timer)
-  }, [search])
+  }, [search, status])
+
+  // The address changed from outside the box, such as by the menu link
+  useEffect(() => {
+    if (q === asked.current) return
+    asked.current = q
+    setSearch(q)
+  }, [q])
 
   // The last order of the last page may just have moved to another tab
   useEffect(() => {

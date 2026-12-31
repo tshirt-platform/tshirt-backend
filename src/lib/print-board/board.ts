@@ -44,7 +44,7 @@ export function countByStatus(groups: { status: PrintJobStatus }[]): StatusCount
   return counts
 }
 
-export type MovePlan = { ids: string[] } | { error: string }
+export type MovePlan = { ids: string[]; from: PrintJobStatus[] } | { error: string }
 
 /**
  * Which jobs of an order move to `target`, decided before anything is written.
@@ -63,5 +63,5 @@ export function planMove(jobs: JobRow[], target: PrintJobStatus): MovePlan {
     const current = STATUS_LABEL[deriveStatus(live)]
     return { error: `Đơn đang ở bước “${current}”, không chuyển sang “${STATUS_LABEL[target]}” được. Hãy tải lại để xem trạng thái mới nhất.` }
   }
-  return { ids: movable.map((j) => j.id) }
+  return { ids: movable.map((j) => j.id), from: [...new Set(movable.map((j) => j.status))] }
 }

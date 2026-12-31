@@ -12,15 +12,17 @@ const OrderPrintStatusWidget = ({ data }: DetailWidgetProps<AdminOrder>) => {
   const [order, setOrder] = useState<BoardOrder | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(() => {
+  const load = useCallback(() => (
     fetchBoardOrder(data.id)
       .then((o) => {
         setOrder(o)
         setError(null)
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "Không tải được trạng thái in"))
-  }, [data.id])
-  useEffect(load, [load])
+  ), [data.id])
+  useEffect(() => {
+    void load()
+  }, [load])
 
   return (
     <Container className="divide-y p-0">

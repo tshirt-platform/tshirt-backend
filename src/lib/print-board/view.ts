@@ -29,6 +29,7 @@ export interface OrderRow {
   >> | null
   payment_collections?: {
     captured_amount?: number | null
+    refunded_amount?: number | null
     payments?: { provider_id?: string | null }[] | null
   }[] | null
 }
@@ -72,10 +73,12 @@ export function customerName(order: OrderRow): string {
 }
 
 function codTotal(order: OrderRow, total: number): number | null {
+  // Medusa keeps the total of a cancelled order as it was
+  if (order.status === "canceled") return null
   const collections = order.payment_collections ?? []
   const providers = collections.flatMap((c) => c.payments ?? []).map((p) => p.provider_id)
   if (providers.some((p) => p && p !== "pp_system_default")) return null
-  const due = total - collections.reduce((sum, c) => sum + Number(c.captured_amount ?? 0), 0)
+  const due = total - collections.reduce((sum, c) => sum + Number(c.captured_amount ?? 0) - Number(c.refunded_amount ?? 0), 0)
   return due > 0 ? due : null
 }
 

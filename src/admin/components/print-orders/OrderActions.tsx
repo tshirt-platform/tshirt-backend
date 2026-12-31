@@ -7,7 +7,7 @@ import { ShipPrompt } from "./ShipPrompt"
 type Props = {
   order: BoardOrder
   /** Called after a change, and after a refusal, since the screen is then out of date */
-  onChanged: () => void
+  onChanged: () => void | Promise<void>
 }
 
 export function OrderActions({ order, onChanged }: Props) {
@@ -19,15 +19,18 @@ export function OrderActions({ order, onChanged }: Props) {
 
   async function move(to: PrintJobStatus, done: string, tracking?: string) {
     setBusy(to)
+    let moved = false
     try {
       await moveOrder(order.id, to, tracking)
+      moved = true
       toast.success(`Đơn #${order.display_id}: ${done}`)
-      setShipping(false)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Không đổi được trạng thái")
     } finally {
+      // Kept busy until the new state is on screen, so the old button cannot be pressed again
+      await onChanged()
       setBusy(null)
-      onChanged()
+      if (moved) setShipping(false)
     }
   }
 

@@ -37,7 +37,7 @@ const CARD_FIELDS = [
   // items.quantity comes back only when the line's detail is requested with it
   "items.id", "items.title", "items.quantity", "items.detail.quantity", "items.metadata",
   "shipping_address.address_1", "shipping_address.address_2", "shipping_address.city", "shipping_address.province",
-  "payment_collections.captured_amount", "payment_collections.payments.provider_id",
+  "payment_collections.captured_amount", "payment_collections.refunded_amount", "payment_collections.payments.provider_id",
 ]
 
 async function listAllJobs(store: PrintJobStore, filters: object, select?: string[]): Promise<JobDetail[]> {
@@ -126,9 +126,10 @@ export async function moveOrder(
   const plan = planMove(jobs, change.status)
   if ("error" in plan) return { ok: false, code: 400, message: plan.error }
 
-  // A single call, so the jobs change together or not at all
+  // A single call, so the jobs change together or not at all. The status read above is asked for again,
+  // so a job another admin has just moved or cancelled stays as they left it
   await store.updatePrintJobs({
-    selector: { id: plan.ids },
+    selector: { id: plan.ids, status: plan.from },
     data: {
       status: change.status,
       ...(change.tracking_number ? { tracking_number: change.tracking_number } : {}),
