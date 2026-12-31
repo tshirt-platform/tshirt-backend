@@ -47,11 +47,14 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
       )
     case "soft_edges":
       return text("Hình có chỗ mờ dần hoặc trong mờ (bóng đổ, viền nhoè).", SOFT_EDGE_ACTION[ctx.method])
-    case "too_many_colors":
-      return text(
-        `Hình có ${value === null ? "nhiều màu" : `${decimal(value)} màu`}${ctx.maxColors === null ? "" : `, mức tối đa là ${ctx.maxColors} màu`}. Các màu gần giống nhau đã được gộp lại.`,
-        "So file ghép màu với ảnh mẫu. Màu lệch nhiều thì nhờ cửa hàng gửi file kiểu In DTF."
-      )
+    case "too_many_colors": {
+      // Also sent when nothing was over the limit but two shades were close enough to be taken for one ink
+      const over = value !== null && (ctx.maxColors === null || value > ctx.maxColors)
+      const problem = over
+        ? `Hình có ${decimal(value)} màu${ctx.maxColors === null ? "" : `, mức tối đa là ${ctx.maxColors} màu`}. Các màu gần giống nhau đã được gộp lại.`
+        : "Hình có những màu gần giống nhau, đã được gộp lại thành một màu mực."
+      return text(problem, "So file ghép màu với ảnh mẫu. Màu lệch nhiều thì nhờ cửa hàng gửi file kiểu In DTF.")
+    }
     case "dark_garment":
       return text(
         `Vải có màu mà ${method} không có mực trắng: hình sẽ chìm hoặc sai màu.`,
