@@ -2,8 +2,7 @@ import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { Readable } from "node:stream"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { derivePrintArea, DEFAULT_PRINT_CONFIG_META, toGarmentMeasurements } from "@tshirt-platform/shared"
-import { inferShirtType } from "../../../src/admin/lib/shirt-type"
+import { derivePrintArea, inferShirtType, DEFAULT_PRINT_CONFIG_META, toGarmentMeasurements } from "@tshirt-platform/shared"
 import { forward } from "../../../src/api/admin/mockups/proxy"
 
 const MB = 1024 * 1024

@@ -35,7 +35,7 @@ const SEARCH_FIELDS = [
 const CARD_FIELDS = [
   ...SEARCH_FIELDS, "created_at", "status", "currency_code", "total",
   // items.quantity comes back only when the line's detail is requested with it
-  "items.id", "items.title", "items.quantity", "items.detail.quantity", "items.metadata",
+  "items.id", "items.title", "items.quantity", "items.detail.quantity", "items.metadata", "items.product.metadata",
   "shipping_address.address_1", "shipping_address.address_2", "shipping_address.city", "shipping_address.province",
   "payment_collections.captured_amount", "payment_collections.refunded_amount", "payment_collections.payments.provider_id",
 ]

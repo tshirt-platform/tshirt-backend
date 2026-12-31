@@ -1,4 +1,4 @@
-import type { DesignSide, PrintJobStatus } from "@tshirt-platform/shared"
+import type { DesignSide, PrintJobStatus, PrintMethod } from "@tshirt-platform/shared"
 import type { BoardPage } from "../../lib/print-board/load"
 import type { BoardItem, BoardJob, BoardOrder } from "../../lib/print-board/view"
 import { call, json, SIDE_LABEL } from "./api"
@@ -54,9 +54,16 @@ const DOWNLOAD_ERRORS: Record<number, string> = {
   502: "Không lấy được file thiết kế từ kho lưu trữ. Hãy thử lại sau ít phút.",
 }
 
-/** Saves the zip for the print shop; returns how many things it says must be confirmed first */
-export async function downloadPackage(jobId: string): Promise<number> {
-  const res = await fetch(`/admin/print-orders/${jobId}/package`, { credentials: "include" })
+export type Downloaded = {
+  /** How many things the work order says to look at first */
+  warnings: number
+  /** False when the print files could not be made and the zip holds the customer's own file */
+  processed: boolean
+}
+
+/** Saves the zip for the print shop, made for the way of printing that is asked for */
+export async function downloadPackage(jobId: string, method: PrintMethod): Promise<Downloaded> {
+  const res = await fetch(`/admin/print-orders/${jobId}/package?method=${method}`, { credentials: "include" })
   if (!res.ok) throw new Error(DOWNLOAD_ERRORS[res.status] ?? `Không tải được file in (${res.status})`)
 
   const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1]
@@ -67,7 +74,10 @@ export async function downloadPackage(jobId: string): Promise<number> {
   link.click()
   // The browser reads the blob after the click returns
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  return Number(res.headers.get("X-Package-Warnings") ?? 0)
+  return {
+    warnings: Number(res.headers.get("X-Package-Warnings") ?? 0),
+    processed: res.headers.get("X-Package-Files") === "processed",
+  }
 }
 
 export const formatMoney = (amount: number, currency: string) =>

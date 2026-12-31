@@ -257,6 +257,7 @@ pending → processing → shipped → delivered
 | GET | `/admin/print-orders/:id` | Print job detail |
 | POST | `/admin/print-orders/:id` | Update status |
 | POST | `/admin/print-orders/:id/cancel` | Cancel job |
+| GET | `/admin/print-orders/:id/package?method=` | Zip for the print shop. `method` (dtf, dtg, screen, sublimation, vinyl) overrides the ordered one |
 | GET | `/admin/print-board` | Orders with their print jobs, searchable |
 | GET, POST | `/admin/print-board/:orderId` | One order; move all its jobs a step on, or cancel them |
 | PUT | `/admin/print-board/:orderId/tracking` | Correct the tracking number of a shipped order |
@@ -272,9 +273,26 @@ The storefront saves designs through this service; it is the only place with buc
 | GET | `/store/designs/:designId/:side/json` or `/png` | Read an editor scene or a print file back (no bucket CORS needed) |
 
 - Files live at `designs/{designId}/{side}.{kind}` in S3 or R2 (`src/lib/design-storage`), or in `./static` in development
-- Admin downloads the print PNGs through the print package route → brings to print shop
+- Admin downloads the print package → brings to print shop. `src/modules/print-order/`: `print-plan.ts` decides method, white
+  layer and limits; tshirt-render (`POST /print-files`) makes the files and measures the ink; `work-order*.ts` draws the A4 page
+- Sizes and positions given to the shop are those of the ink. The frame in `placement` is only the area a customer could
+  design in: never present it as the print size. Without the renderer the package holds the original file and no size
 - Limits: png 80 MB, jpg 10 MB, json 5 MB
 - Not yet done: rate limiting the upload route, and clearing files of designs that never became an order
+
+## Print Setup per Product
+
+Stored at `product.metadata.print_config` and edited in the "Cấu hình in" widget (`src/admin/widgets/product-print-config.tsx`): type, measurements, print method, quality and one frame per side.
+- `print_config.print` holds method, quality and frames. A product without it gets frames worked out from its size chart, and saving something else does not add it
+- Frames are in mm from the collar (the top edge of a bag) and serve every size, so they must fit the smallest one
+- Bags and panels (`tote`, `other`) keep width x height in the size chart through `panelRow`, with collar depth 0
+- The rules live in `src/admin/lib/print-form.ts` and `print-frames.ts` (pure, unit tested)
+
+Scripts for a database that is already in use; both leave alone what an admin set:
+```bash
+npx medusa exec ./src/scripts/seed.ts                  # only adds products that never existed (deleted ones stay deleted)
+npx medusa exec ./src/scripts/backfill-print-config.ts # adds a print setup and photos where there are none
+```
 
 ## Lessons Learned
 

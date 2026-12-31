@@ -1,10 +1,13 @@
-import type { DesignSide, PrintJobStatus } from "@tshirt-platform/shared"
+import { parsePrintConfig, type DesignSide, type PrintJobStatus, type PrintMethod } from "@tshirt-platform/shared"
+import { parsePlacement } from "../../modules/print-order/placement"
+import { orderedMethod } from "../../modules/print-order/print-plan"
 import { deriveStatus, type JobRow } from "./board"
 
 export interface JobDetail extends JobRow {
   order_item_id?: string | null
   side?: DesignSide | null
   preview_url?: string | null
+  placement?: unknown
   garment_size?: string | null
   color_name?: string | null
 }
@@ -23,6 +26,7 @@ export interface OrderRow {
     quantity?: number
     detail?: { quantity?: number } | null
     metadata?: Record<string, unknown> | null
+    product?: { metadata?: Record<string, unknown> | null } | null
   }[] | null
   shipping_address?: Partial<Record<
     "first_name" | "last_name" | "phone" | "address_1" | "address_2" | "city" | "province", string | null
@@ -38,6 +42,8 @@ export interface BoardJob {
   id: string
   order_item_id: string | null
   side: DesignSide | null
+  /** How it was ordered to be printed */
+  method: PrintMethod
   status: PrintJobStatus
   preview_url: string | null
   tracking_number: string | null
@@ -87,6 +93,7 @@ const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ?
 export function toBoardOrder(order: OrderRow, jobs: JobDetail[]): BoardOrder {
   const total = Number(order.total ?? 0)
   const a = order.shipping_address
+  const configs = new Map((order.items ?? []).map((i) => [i.id, parsePrintConfig(i.product?.metadata?.print_config)]))
   // City and province hold the same name for Vietnamese addresses
   const address = [...new Set([a?.address_1, a?.address_2, a?.city, a?.province].filter(Boolean))].join(", ")
 
@@ -115,6 +122,7 @@ export function toBoardOrder(order: OrderRow, jobs: JobDetail[]): BoardOrder {
       id: j.id,
       order_item_id: j.order_item_id ?? null,
       side: j.side ?? null,
+      method: orderedMethod(parsePlacement(j.placement), configs.get(j.order_item_id ?? "") ?? null),
       status: j.status,
       preview_url: j.preview_url ?? null,
       tracking_number: j.tracking_number ?? null,

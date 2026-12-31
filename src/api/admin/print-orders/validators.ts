@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { PRINT_JOB_STATUSES } from "@tshirt-platform/shared"
+import { isPrintMethod, PRINT_JOB_STATUSES, PRINT_METHOD_IDS, type PrintMethod } from "@tshirt-platform/shared"
 
 export const printOrderQuerySchema = z.object({
   status: z.enum(PRINT_JOB_STATUSES).optional(),
@@ -12,6 +12,12 @@ export const updatePrintJobSchema = z.object({
   status: z.enum(PRINT_JOB_STATUSES),
   tracking_number: z.string().optional(),
   notes: z.string().optional(),
+})
+
+export const packageQuerySchema = z.object({
+  method: z
+    .custom<PrintMethod>(isPrintMethod, { message: `Kiểu in không hợp lệ. Chọn một trong: ${PRINT_METHOD_IDS.join(", ")}.` })
+    .optional(),
 })
 
 export type PrintOrderQuery = z.infer<typeof printOrderQuerySchema>

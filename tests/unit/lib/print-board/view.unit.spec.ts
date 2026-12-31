@@ -1,3 +1,4 @@
+import { DEFAULT_PRINT_CONFIG_META } from "@tshirt-platform/shared"
 import { matchesSearch } from "../../../../src/lib/print-board/search"
 import { toBoardOrder, type JobDetail, type OrderRow } from "../../../../src/lib/print-board/view"
 
@@ -25,6 +26,21 @@ const jobs: JobDetail[] = [
 ]
 
 describe("toBoardOrder", () => {
+  it("tells how each print was ordered: by the order, then the product, then DTF", () => {
+    const placement = {
+      side: "front", print_size_mm: { width: 90, height: 90 }, artwork_px: { width: 1063, height: 1063 }, dpi: 300,
+      reference: "HPS", top_offset_mm: 140, horizontal_offset_mm: 0, method: "vinyl",
+    }
+    const print = {
+      method: "screen", dpi: 300, min_image_dpi: 150, min_line_mm: 0.5, max_colors: 4,
+      frames: { front: { width_mm: 300, height_mm: 400, top_mm: 40, offset_x_mm: 0 } },
+    }
+    const items = [{ ...order.items![0], product: { metadata: { print_config: { ...DEFAULT_PRINT_CONFIG_META, print } } } }]
+    const [front, back] = jobs
+    const view = toBoardOrder({ ...order, items }, [{ ...front, placement }, back, { ...front, id: "pj_3", order_item_id: null }])
+    expect(view.jobs.map((j) => j.method)).toEqual(["vinyl", "screen", "dtf"])
+  })
+
   it("keeps what the shop owner needs", () => {
     const view = toBoardOrder(order, jobs)
     expect(view).toMatchObject({ status: "processing", order_canceled: false, total: 523000, cod_total: 523000 })

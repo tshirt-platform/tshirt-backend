@@ -1,62 +1,20 @@
-import { CreateInventoryLevelInput, ExecArgs } from "@medusajs/framework/types"
+import { ExecArgs } from "@medusajs/framework/types"
 import {
   ContainerRegistrationKeys,
   Modules,
-  ProductStatus,
 } from "@medusajs/framework/utils"
 import {
-  createWorkflow,
-  transform,
-  WorkflowResponse,
-} from "@medusajs/framework/workflows-sdk"
-import {
-  createApiKeysWorkflow,
-  createCollectionsWorkflow,
-  createInventoryLevelsWorkflow,
-  createProductCategoriesWorkflow,
-  createProductsWorkflow,
   createRegionsWorkflow,
   createSalesChannelsWorkflow,
-  createShippingOptionsWorkflow,
   createShippingProfilesWorkflow,
   createStockLocationsWorkflow,
   createTaxRegionsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
   linkSalesChannelsToStockLocationWorkflow,
-  updateStoresStep,
   updateStoresWorkflow,
 } from "@medusajs/medusa/core-flows"
-import { ApiKey } from "../../.medusa/types/query-entry-points"
-import {
-  COLORS,
-  SIZES,
-  COLLECTIONS,
-  PRODUCTS,
-  buildPrintConfig,
-  buildVariants,
-} from "./seed-data"
-
-// --- Workflow: update store currencies ---
-
-const updateStoreCurrencies = createWorkflow(
-  "update-store-currencies",
-  (input: {
-    supported_currencies: { currency_code: string; is_default?: boolean }[]
-    store_id: string
-  }) => {
-    const normalizedInput = transform({ input }, (data) => ({
-      selector: { id: data.input.store_id },
-      update: {
-        supported_currencies: data.input.supported_currencies.map((c) => ({
-          currency_code: c.currency_code,
-          is_default: c.is_default ?? false,
-        })),
-      },
-    }))
-    const stores = updateStoresStep(normalizedInput)
-    return new WorkflowResponse(stores)
-  }
-)
+import { knownHandles, seedMissingProducts } from "./seed-products"
+import { seedApiKey, updateStoreCurrencies } from "./seed-store"
+import { seedShippingOptions } from "./seed-shipping"
 
 // --- Main seed function ---
 
@@ -68,17 +26,9 @@ export default async function seedDemoData({ container }: ExecArgs) {
   const salesChannelModuleService = container.resolve(Modules.SALES_CHANNEL)
   const storeModuleService = container.resolve(Modules.STORE)
 
-  // --- Idempotency check: skip if products already exist ---
-  const { data: existingProducts } = await query.graph({
-    entity: "product",
-    fields: ["id"],
-    filters: { handle: PRODUCTS.map((p) => p.handle) },
-  })
-
-  if (existingProducts.length >= PRODUCTS.length) {
-    logger.info(
-      `Seed skipped: ${existingProducts.length} products already exist.`
-    )
+  // --- A database that was seeded before only gets the products it never had ---
+  if ((await knownHandles(container)).size > 0) {
+    await seedMissingProducts(container)
     return
   }
 
@@ -204,69 +154,10 @@ export default async function seedDemoData({ container }: ExecArgs) {
     [Modules.FULFILLMENT]: { fulfillment_set_id: fulfillmentSet.id },
   })
 
-  await createShippingOptionsWorkflow(container).run({
-    input: [
-      {
-        name: "Nội thành",
-        price_type: "flat",
-        provider_id: "manual_manual",
-        service_zone_id: fulfillmentSet.service_zones[0].id,
-        shipping_profile_id: shippingProfile!.id,
-        type: {
-          label: "Nội thành",
-          description: "Giao hàng nội thành 1-2 ngày",
-          code: "noi-thanh",
-        },
-        prices: [
-          { currency_code: "vnd", amount: 25000 },
-          { region_id: region.id, amount: 25000 },
-        ],
-        rules: [
-          { attribute: "enabled_in_store", value: "true", operator: "eq" },
-          { attribute: "is_return", value: "false", operator: "eq" },
-        ],
-      },
-      {
-        name: "Ngoại thành",
-        price_type: "flat",
-        provider_id: "manual_manual",
-        service_zone_id: fulfillmentSet.service_zones[0].id,
-        shipping_profile_id: shippingProfile!.id,
-        type: {
-          label: "Ngoại thành",
-          description: "Giao hàng ngoại thành 2-3 ngày",
-          code: "ngoai-thanh",
-        },
-        prices: [
-          { currency_code: "vnd", amount: 30000 },
-          { region_id: region.id, amount: 30000 },
-        ],
-        rules: [
-          { attribute: "enabled_in_store", value: "true", operator: "eq" },
-          { attribute: "is_return", value: "false", operator: "eq" },
-        ],
-      },
-      {
-        name: "Liên tỉnh",
-        price_type: "flat",
-        provider_id: "manual_manual",
-        service_zone_id: fulfillmentSet.service_zones[0].id,
-        shipping_profile_id: shippingProfile!.id,
-        type: {
-          label: "Liên tỉnh",
-          description: "Giao hàng liên tỉnh 3-5 ngày",
-          code: "lien-tinh",
-        },
-        prices: [
-          { currency_code: "vnd", amount: 35000 },
-          { region_id: region.id, amount: 35000 },
-        ],
-        rules: [
-          { attribute: "enabled_in_store", value: "true", operator: "eq" },
-          { attribute: "is_return", value: "false", operator: "eq" },
-        ],
-      },
-    ],
+  await seedShippingOptions(container, {
+    regionId: region.id,
+    serviceZoneId: fulfillmentSet.service_zones[0].id,
+    shippingProfileId: shippingProfile!.id,
   })
   logger.info("Finished seeding fulfillment data.")
 
@@ -278,125 +169,10 @@ export default async function seedDemoData({ container }: ExecArgs) {
   })
   logger.info("Finished seeding stock location data.")
 
-  // --- Publishable API key ---
-  logger.info("Seeding publishable API key data...")
-  let publishableApiKey: ApiKey | null = null
-  const { data } = await query.graph({
-    entity: "api_key",
-    fields: ["id"],
-    filters: { type: "publishable" },
-  })
+  await seedApiKey(container, defaultSalesChannel[0].id)
 
-  publishableApiKey = data?.[0]
-
-  if (!publishableApiKey) {
-    const {
-      result: [result],
-    } = await createApiKeysWorkflow(container).run({
-      input: {
-        api_keys: [
-          { title: "Webshop", type: "publishable", created_by: "" },
-        ],
-      },
-    })
-    publishableApiKey = result as ApiKey
-  }
-
-  await linkSalesChannelsToApiKeyWorkflow(container).run({
-    input: {
-      id: publishableApiKey.id,
-      add: [defaultSalesChannel[0].id],
-    },
-  })
-  logger.info("Finished seeding publishable API key data.")
-
-  // --- Product Collections ---
-  logger.info("Seeding product collections...")
-  const { result: collectionResult } = await createCollectionsWorkflow(
-    container
-  ).run({
-    input: {
-      collections: COLLECTIONS.map((c) => ({
-        title: c.title,
-        handle: c.handle,
-      })),
-    },
-  })
-  logger.info("Finished seeding product collections.")
-
-  // --- Product Categories ---
+  // --- Collections, categories, products and stock ---
   logger.info("Seeding product data...")
-  const { result: categoryResult } = await createProductCategoriesWorkflow(
-    container
-  ).run({
-    input: {
-      product_categories: [
-        { name: "T-shirt", is_active: true },
-        { name: "Polo", is_active: true },
-        { name: "Hoodie", is_active: true },
-      ],
-    },
-  })
-
-  // --- Products (with collections) ---
-  const productsInput = PRODUCTS.map((product) => {
-    const variants = buildVariants(product)
-    const categoryId = categoryResult.find(
-      (cat) => cat.name === product.category
-    )!.id
-    const collectionId = collectionResult.find(
-      (col) => col.handle === product.collectionHandle
-    )!.id
-
-    return {
-      title: product.title,
-      handle: product.handle,
-      description: product.description,
-      metadata: { print_config: buildPrintConfig(product) },
-      weight: product.weight,
-      status: ProductStatus.PUBLISHED,
-      shipping_profile_id: shippingProfile!.id,
-      category_ids: [categoryId],
-      collection_id: collectionId,
-      images: [
-        {
-          url: `https://placehold.co/800x800/f0f0f0/333?text=${encodeURIComponent(product.title)}+Front`,
-        },
-        {
-          url: `https://placehold.co/800x800/f0f0f0/333?text=${encodeURIComponent(product.title)}+Back`,
-        },
-      ],
-      options: [
-        { title: "Size", values: SIZES },
-        { title: "Color", values: COLORS },
-      ],
-      variants,
-      sales_channels: [{ id: defaultSalesChannel[0].id }],
-    }
-  })
-
-  await createProductsWorkflow(container).run({
-    input: { products: productsInput },
-  })
+  await seedMissingProducts(container)
   logger.info("Finished seeding product data.")
-
-  // --- Inventory levels ---
-  logger.info("Seeding inventory levels...")
-  const { data: inventoryItems } = await query.graph({
-    entity: "inventory_item",
-    fields: ["id"],
-  })
-
-  const inventoryLevels: CreateInventoryLevelInput[] = inventoryItems.map(
-    (item) => ({
-      location_id: stockLocation.id,
-      stocked_quantity: 1000000,
-      inventory_item_id: item.id,
-    })
-  )
-
-  await createInventoryLevelsWorkflow(container).run({
-    input: { inventory_levels: inventoryLevels },
-  })
-  logger.info("Finished seeding inventory levels data.")
 }

@@ -1,5 +1,6 @@
 import { Readable } from "node:stream"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { renderHeaders, renderUrl } from "../../../lib/render-service"
 
 const MOCKUP_ID = /^[a-f0-9]{12}$/
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024
@@ -7,10 +8,6 @@ const TIMEOUT_MS = 120_000
 
 export function isValidMockupId(id: unknown): id is string {
   return typeof id === "string" && MOCKUP_ID.test(id)
-}
-
-function renderBaseUrl(): string {
-  return (process.env.RENDER_SERVICE_URL || "http://localhost:8001").replace(/\/+$/, "")
 }
 
 /** The upload as it comes in, cut off at the limit whatever length was declared */
@@ -40,8 +37,7 @@ export async function forward(
   method: Method,
   body: Body = "none"
 ): Promise<void> {
-  const headers: Record<string, string> = {}
-  if (process.env.RENDER_API_KEY) headers["X-Api-Key"] = process.env.RENDER_API_KEY
+  const headers = renderHeaders()
 
   const init: RequestInit & { duplex?: "half" } = { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS) }
   let tooLarge = false
@@ -69,7 +65,7 @@ export async function forward(
   }
 
   try {
-    const upstream = await fetch(`${renderBaseUrl()}${path}`, init)
+    const upstream = await fetch(renderUrl(path), init)
     // Read first: a picture that breaks off must not leave with headers that cache it for a year
     const content = Buffer.from(await upstream.arrayBuffer())
     const type = upstream.headers.get("content-type")
