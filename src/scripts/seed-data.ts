@@ -118,7 +118,7 @@ const NECK_DROP_CM: Record<ShirtType, { front: number; back: number }> = {
 
 /** The ready-made mockups tshirt-render comes with (starter/sides.json there). All of them are T-shirts */
 export const STARTER_MOCKUPS = {
-  front: ["7c6af241e0a5", "53dd235298ff", "fb83cdf5934f", "11bdd5b3641d", "bf241e81dc0c"],
+  front: ["7c6af241e0a5", "53dd235298ff", "fb83cdf5934f", "9d2312a4206b", "bf241e81dc0c"],
   back: ["851a093a5b26", "284dfc59a374"],
 }
 

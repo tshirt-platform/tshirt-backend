@@ -41,7 +41,7 @@ export function MockupEditor({ mockup, colors, onChanged, onClose }: Props) {
       <FocusModal.Content>
         <FocusModal.Header>
           {warned && <p role="alert" className="text-ui-fg-error text-sm">Ảnh có phép đo không đạt, hình in sẽ trông như dán lên áo.</p>}
-          <Button size="small" variant={warned ? "danger" : "primary"} isLoading={task.busy} disabled={!checks.lines && !checks.failed} onClick={() => void approve()}>
+          <Button size="small" variant={warned ? "danger" : "primary"} isLoading={task.busy} disabled={!checks.lines && !checks.failed} onClick={(e) => e.detail < 2 && void approve()}>
             {warned ? "Vẫn cho khách thấy" : "Ảnh này dùng được"}
           </Button>
         </FocusModal.Header>

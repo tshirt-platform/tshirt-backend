@@ -41,6 +41,8 @@ const WORDS: Record<string, Words> = {
   },
 }
 
+export const CHECK_COUNT = Object.keys(WORDS).length
+
 export type CheckLine = { code: string; level: PhotoCheck["level"]; name: string; advice: string }
 
 const ORDER = { bad: 0, weak: 1, good: 2 }

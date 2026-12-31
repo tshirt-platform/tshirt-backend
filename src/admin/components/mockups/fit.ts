@@ -7,7 +7,9 @@ const CHEST = 0.24
 /** Styles for a frame that shows only the chest, and for the whole photo inside it */
 export function closeUp({ mesh, width, height }: Pick<Mockup, "mesh" | "width" | "height">) {
   const [top, next] = mesh
-  const share = Math.min(1, ((top[2][0] - top[0][0]) * 1.12) / 1000)
+  // Never beyond the photo, and never so close that nothing can be recognised
+  const most = Math.min(1, CLOSE_SHAPE / (width / height))
+  const share = Math.max(0.15, Math.min(most, ((top[2][0] - top[0][0]) * 1.12) / 1000))
   const along = CHEST * 3 // rows of the mesh lie a third of the print apart
   const x = (top[1][0] + (next[1][0] - top[1][0]) * along) / 1000
   const y = ((top[1][1] + (next[1][1] - top[1][1]) * along) / 1000) * (width / height)
