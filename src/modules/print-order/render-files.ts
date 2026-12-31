@@ -5,8 +5,8 @@ import { renderHeaders, renderUrl } from "../../lib/render-service"
 
 const TIMEOUT_MS = 120_000
 const MAX_ZIP_BYTES = 300 * 1024 * 1024
-/** Names go into the shop's zip and the work order, so nothing that could leave a folder */
-const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+$/
+/** Names go into the shop's zip, so nothing that could leave a folder or replace our own spec and work order */
+const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*\.(png|svg|pdf)$/
 
 /** The renderer works, but not on this artwork */
 export class ArtworkRefusedError extends Error {}

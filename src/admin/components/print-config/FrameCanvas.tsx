@@ -75,7 +75,8 @@ export function FrameCanvas({ garment, side, frame, large, invalid, onChange }: 
     <div
       ref={box}
       className="relative mx-auto w-full max-w-md select-none"
-      style={{ aspectRatio: `${width} / ${height}` }}
+      // A frame typed far too large must not cover the fields and the message that says so
+      style={{ aspectRatio: `${width} / ${height}`, clipPath: "inset(-1.5rem)" }}
       onPointerMove={move}
       onPointerUp={() => setDrag(null)}
       onPointerCancel={() => {

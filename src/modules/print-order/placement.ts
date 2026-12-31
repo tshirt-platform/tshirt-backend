@@ -18,7 +18,7 @@ const placementSchema = z.object({
   garment_type: z.enum(SHIRT_TYPES).optional().catch(undefined),
   collar_drop_mm: z.number().min(0).max(MAX_MM).optional().catch(undefined),
   min_line_mm: z.number().min(0).max(20).optional().catch(undefined),
-  max_colors: z.number().int().min(1).nullable().optional().catch(undefined),
+  max_colors: z.number().int().min(1).max(100).nullable().optional().catch(undefined),
 })
 type PrintMethodId = (typeof PRINT_METHOD_IDS)[number]
 

@@ -78,6 +78,15 @@ const shirtMeasurements = (sizes: string[]): Measurements => ({
       : DEFAULT_SIZE_CHART,
 })
 
+/** What the form opens with. Bags have no collar, and its fields are hidden, so none may linger there */
+export function startConfig(stored: PrintConfigMeta | null, inferred: ShirtType, sizes: string[]): PrintConfigMeta {
+  const type = stored?.shirt_type ?? inferred
+  const collar = isFlatPanel(type) ? { neck_drop_front_cm: 0, neck_drop_back_cm: 0 } : {}
+  if (stored) return { ...structuredClone(stored), ...collar, shirt_type: type }
+  const usual = isFlatPanel(type) ? panelMeasurements(sizes) : shirtMeasurements(sizes)
+  return { ...structuredClone(DEFAULT_PRINT_CONFIG_META), ...structuredClone(usual), shirt_type: type }
+}
+
 /**
  * A shirt's chest and collar mean nothing on a bag, and the other way round, so crossing over starts
  * from `other`: what was typed there before, or usual numbers. Frames that were set never move.
@@ -114,6 +123,7 @@ export function formError(c: PrintConfigMeta): string | null {
   const sizes = c.size_chart.map((r) => r.size.trim().toLowerCase())
   if (sizes.some((s) => s === "") || new Set(sizes).size !== sizes.length) return "Tên size không được trống hoặc trùng"
   if (!hasMeasurements(c)) return "Số đo phải lớn hơn 0"
+  if (!(c.neck_drop_front_cm >= 0 && c.neck_drop_back_cm >= 0)) return "Độ sâu cổ áo phải từ 0 trở lên"
   if (new Set(c.colors.map((x) => x.name.trim().toLowerCase())).size !== c.colors.length) return "Tên màu không được trống hoặc trùng"
   const setup = currentSetup(c)
   if (!c.print && SIDES.some((s) => !setup.frames[s])) return "Khung tự động không vừa với số đo này. Hãy sửa số đo hoặc tự đặt khung in."

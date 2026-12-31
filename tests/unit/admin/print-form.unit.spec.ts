@@ -1,6 +1,6 @@
 import { DEFAULT_PRINT_CONFIG_META, PRINT_METHODS, parsePrintConfig, type PrintConfigMeta, type PrintSetup } from "@tshirt-platform/shared"
 import {
-  configToSave, copyPrint, currentSetup, errorsOf, formError, measurementsOf, switchMethod, switchType, unusualQuality,
+  configToSave, copyPrint, currentSetup, errorsOf, formError, measurementsOf, startConfig, switchMethod, switchType, unusualQuality,
 } from "../../../src/admin/lib/print-form"
 import { configured } from "../../../src/admin/lib/print-products"
 import { offsetText } from "../../../src/admin/lib/shirt-type"
@@ -10,6 +10,32 @@ const setup: PrintSetup = currentSetup(plain)
 const withFrame = (front: Partial<NonNullable<PrintSetup["frames"]["front"]>>, over: Partial<PrintSetup> = {}): PrintConfigMeta => ({
   ...plain,
   print: { ...setup, ...over, frames: { front: { ...setup.frames.front!, ...front } } },
+})
+
+describe("opening the form", () => {
+  it("starts a new bag as a bag: its size, no collar", () => {
+    const bag = startConfig(null, "tote", ["Một cỡ"])
+    expect(bag).toMatchObject({ shirt_type: "tote", neck_drop_front_cm: 0, neck_drop_back_cm: 0 })
+    expect(bag.size_chart).toEqual([{ size: "Một cỡ", shoulder: 35, chest: 70, length: 40 }])
+  })
+
+  it("starts a new shirt with the sizes it is sold in", () => {
+    expect(startConfig(null, "polo", ["S", "XL"]).size_chart.map((r) => r.size)).toEqual(["S", "XL"])
+    expect(startConfig(null, "tshirt", []).size_chart).toEqual(DEFAULT_PRINT_CONFIG_META.size_chart)
+  })
+
+  it("keeps what is stored, but no collar on a bag", () => {
+    const stored = { ...withFrame({}), shirt_type: "polo" as const }
+    expect(startConfig(stored, "tshirt", ["S"])).toEqual(stored)
+    expect(startConfig({ ...stored, shirt_type: "tote" }, "tshirt", []).neck_drop_front_cm).toBe(0)
+  })
+})
+
+describe("numbers that cannot be right", () => {
+  it("are named for what they are", () => {
+    expect(formError(withFrame({}, { min_line_mm: 25 }))).toContain("Chất lượng in")
+    expect(formError({ ...plain, neck_drop_front_cm: -1 })).toContain("cổ áo")
+  })
 })
 
 describe("changing the print method", () => {

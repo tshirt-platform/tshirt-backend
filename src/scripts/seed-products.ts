@@ -8,12 +8,18 @@ import {
 } from "@medusajs/medusa/core-flows"
 import { COLLECTIONS, PRODUCTS, buildPrintConfig, buildVariants, colorsOf, sizesOf, type ProductDef } from "./seed-data"
 
-/** Handles of our products that exist or once did: one an admin deleted must not come back */
+/**
+ * Handles of our products that exist or once did: one an admin deleted must not come back. One whose handle
+ * was changed is known by its SKUs, which can exist only once
+ */
 export async function knownHandles(container: MedusaContainer): Promise<Set<string>> {
-  const known = await container
-    .resolve(Modules.PRODUCT)
-    .listProducts({ handle: PRODUCTS.map((p) => p.handle) }, { select: ["id", "handle"], withDeleted: true, take: 100 })
-  return new Set(known.map((p) => p.handle))
+  const products = container.resolve(Modules.PRODUCT)
+  const known = await products.listProducts({ handle: PRODUCTS.map((p) => p.handle) }, { select: ["id", "handle"], withDeleted: true, take: 100 })
+  const skus = PRODUCTS.flatMap((p) => buildVariants(p).map((v) => v.sku))
+  const variants = await products.listProductVariants({ sku: skus }, { select: ["id", "sku"], withDeleted: true, take: skus.length })
+  const taken = new Set(variants.map((v) => v.sku))
+  const renamed = PRODUCTS.filter((p) => buildVariants(p).some((v) => taken.has(v.sku)))
+  return new Set([...known, ...renamed].map((p) => p.handle))
 }
 
 /** Ids by handle, creating the collections that are not there yet */

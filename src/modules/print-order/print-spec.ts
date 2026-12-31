@@ -31,7 +31,7 @@ export type SpecPrint = {
   method: PrintMethod
   /** The method the order was placed for, when the admin picked another for this package */
   ordered_method: PrintMethod
-  /** False when the render service was down: `files` is then the customer's own file, neither cut nor mirrored */
+  /** False when no print files could be made: `files` is then the customer's own file, neither cut nor mirrored */
   processed: boolean
   /** The files are mirror images already */
   mirrored: boolean
@@ -115,6 +115,7 @@ function collectWarnings({ job, plan, report, refused, hasProof }: SpecInput): S
 export function buildPrintSpec(input: SpecInput): PrintSpec {
   const { job, plan, report } = input
   const { placement } = plan
+  const processed = report !== null && input.files.every((f) => f.kind !== "original")
   const ink = placement && report?.ink_mm ? inkPosition(placement, report.ink_mm, plan.collarDropMm) : null
 
   return {
@@ -136,8 +137,8 @@ export function buildPrintSpec(input: SpecInput): PrintSpec {
         side: plan.side,
         method: plan.method,
         ordered_method: plan.orderedMethod,
-        processed: report !== null,
-        mirrored: report !== null && PRINT_METHODS[plan.method].mirrored,
+        processed,
+        mirrored: processed && PRINT_METHODS[plan.method].mirrored,
         white_underbase: plan.underbase,
         files: input.files,
         dpi: placement?.dpi ?? null,

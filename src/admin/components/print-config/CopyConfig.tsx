@@ -35,10 +35,16 @@ export function CopyConfig({ productId, onCopy }: Props) {
     return () => { current = false; clearTimeout(timer) }
   }, [open, search, productId])
 
+  // Copying the size chart too is the exception, so it is asked for each time
+  function toggle(next: boolean) {
+    setOpen(next)
+    setMeasurements(false)
+  }
+
   const pick = products?.find((p) => p.id === chosen)
 
   return (
-    <Drawer open={open} onOpenChange={setOpen}>
+    <Drawer open={open} onOpenChange={toggle}>
       <Drawer.Trigger asChild>
         <Button size="small" variant="secondary">Chép cấu hình in từ sản phẩm khác</Button>
       </Drawer.Trigger>
@@ -72,7 +78,7 @@ export function CopyConfig({ productId, onCopy }: Props) {
             onClick={() => {
               if (!pick) return
               onCopy(pick.title, pick.config, measurements)
-              setOpen(false)
+              toggle(false)
             }}
           >
             Chép vào sản phẩm này

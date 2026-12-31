@@ -109,6 +109,6 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
     fileName: `order_${fileToken(context.orderNo) || "ORDER"}-item${itemNo}-${plan.side}-${plan.method}.zip`,
     bytes: zipSync(files),
     warningCount: spec.warnings.length,
-    processed: rendered !== null,
+    processed: !useOriginal,
   }
 }

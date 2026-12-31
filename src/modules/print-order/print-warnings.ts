@@ -55,7 +55,7 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
     case "dark_garment":
       return text(
         `Vải có màu mà ${method} không có mực trắng: hình sẽ chìm hoặc sai màu.`,
-        "Đừng in kiểu này. Nhờ cửa hàng gửi file kiểu In DTF, hoặc hỏi khách đổi sang áo trắng."
+        "Đừng in kiểu này. Nhờ cửa hàng gửi file kiểu In DTF, hoặc hỏi khách đổi sang vải trắng."
       )
     case "size_mismatch":
       return text(
@@ -69,8 +69,8 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
       )
     case "artwork_refused":
       return text(
-        "File thiết kế bị hỏng, quá lớn hoặc quá nhỏ nên không tách được file in. Gói này chỉ có file gốc của khách và chưa đo được cỡ hình.",
-        "Tải lại cũng không khác. Cửa hàng mở file gốc kiểm tra và hỏi lại khách."
+        "File thiết kế bị hỏng, quá lớn, quá nhỏ hoặc có quá nhiều chi tiết li ti nên không tách được file in. Gói này chỉ có file gốc của khách và chưa đo được cỡ hình.",
+        "Cửa hàng thử tải gói theo kiểu In DTF. Vẫn không được thì mở file gốc kiểm tra và hỏi lại khách."
       )
     case "no_placement":
       return text("Đơn này không lưu kích thước và vị trí in.", "Hỏi cửa hàng hình rộng bao nhiêu cm và đặt ở đâu.")
@@ -80,11 +80,11 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
         "Trải phẳng áo, đo từ điểm đó thẳng xuống."
       )
     case "no_size":
-      return text("Đơn không ghi size áo.", "Hỏi cửa hàng trước khi lấy áo.")
+      return text("Đơn không ghi size.", "Hỏi cửa hàng trước khi lấy phôi.")
     case "no_color":
-      return text("Đơn không ghi màu áo.", "Hỏi cửa hàng trước khi lấy áo.")
+      return text("Đơn không ghi màu vải.", "Hỏi cửa hàng trước khi lấy phôi.")
     case "underbase_unknown":
-      return text("Đơn không ghi áo này có cần lót trắng không.", "Áo trắng thì bỏ lớp lót; áo màu khác thì in cả lớp lót.")
+      return text("Đơn không ghi có cần lót trắng không.", "Vải trắng thì bỏ lớp lót; vải màu khác thì in cả lớp lót.")
     case "no_proof":
       return text("Không có ảnh mẫu để đối chiếu.", "Mở file in để xem hình. Không chắc thì hỏi cửa hàng.")
   }

@@ -4,11 +4,11 @@ import type { SpecPrint } from "./print-spec"
 
 /** What happens to the garment, for someone who only knows the machines in the shop */
 export const METHOD_TEXT: Record<PrintMethod, string> = {
-  dtf: "In hình lên màng phim, rắc keo rồi ép nhiệt lên áo.",
+  dtf: "In hình lên màng phim, rắc keo rồi ép nhiệt lên vải.",
   dtg: "Máy phun mực in thẳng lên vải.",
-  screen: "Mỗi màu một khuôn lụa, kéo mực từng màu lên áo.",
+  screen: "Mỗi màu một khuôn lụa, kéo mực từng màu lên vải.",
   sublimation: "In hình lên giấy rồi ép nhiệt cho mực ngấm vào vải. Chỉ dùng cho vải polyester trắng hoặc sáng màu.",
-  vinyl: "Cắt hình từ cuộn decal màu rồi ép nhiệt lên áo.",
+  vinyl: "Cắt hình từ cuộn decal màu rồi ép nhiệt lên vải.",
 }
 
 type SpecFile = SpecPrint["files"][number]

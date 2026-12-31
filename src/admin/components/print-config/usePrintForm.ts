@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from "react"
 import type { AdminProduct } from "@medusajs/framework/types"
 import { toast } from "@medusajs/ui"
+import { useQueryClient } from "@tanstack/react-query"
 import {
-  DEFAULT_PRINT_CONFIG_META,
   parsePrintConfig,
   suggestPrintSetup,
   toGarmentMeasurements,
@@ -13,7 +13,7 @@ import {
 } from "@tshirt-platform/shared"
 import { saveProductPrintConfig } from "../../lib/api"
 import {
-  configToSave, copyPrint, currentSetup, formError, measurementKey, measurementsOf, switchMethod, switchType, type Measurements,
+  configToSave, copyPrint, currentSetup, formError, measurementKey, measurementsOf, startConfig, switchMethod, switchType, type Measurements,
 } from "../../lib/print-form"
 import { methodName } from "../../lib/print-text"
 import { inferShirtType } from "../../lib/shirt-type"
@@ -26,19 +26,31 @@ const SIZE_OPTION = /^(size|kích (thước|cỡ)|cỡ)$/i
 /** The product's print configuration while it is being edited; nothing is stored before save() */
 export function usePrintForm(product: AdminProduct) {
   const stored = useMemo(() => parsePrintConfig(product.metadata?.print_config), [product.metadata])
-  const [config, setConfig] = useState<PrintConfigMeta>(() => {
-    const start = structuredClone(stored ?? DEFAULT_PRINT_CONFIG_META)
-    return { ...start, shirt_type: stored?.shirt_type ?? inferShirtType(product.handle) }
-  })
+  const sizes = product.options?.find((o) => SIZE_OPTION.test(o.title))?.values?.map((v) => v.value) ?? []
+  const fresh = () => startConfig(stored, inferShirtType(product.handle), sizes)
+
+  const [config, setConfig] = useState<PrintConfigMeta>(fresh)
+  const [loaded, setLoaded] = useState(() => ({ stored, text: JSON.stringify(config) }))
   // Null until there is something in the database that says what is on screen
   const [saved, setSaved] = useState(() => (stored?.shirt_type ? JSON.stringify(config) : null))
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   // The measurements the frames were last looked at with
   const [seenWith, setSeenWith] = useState(() => measurementKey(config))
+  const queries = useQueryClient()
   const otherKind = useRef<Measurements | null>(null)
 
-  const sizes = product.options?.find((o) => SIZE_OPTION.test(o.title))?.values?.map((v) => v.value) ?? []
+  // The database has something newer: show it, unless that would throw away what someone is typing
+  if (stored !== loaded.stored) {
+    const [now, next] = [JSON.stringify(config), fresh()]
+    const text = JSON.stringify(next)
+    setLoaded({ stored, text })
+    if (now === loaded.text || now === saved) {
+      setConfig(next)
+      setSaved(stored?.shirt_type ? text : null)
+      setSeenWith(measurementKey(next))
+    }
+  }
 
   /** Any further edit makes the way back lead past it, so it is withdrawn */
   function edit(change: (c: PrintConfigMeta) => PrintConfigMeta) {
@@ -94,6 +106,8 @@ export function usePrintForm(product: AdminProduct) {
       await saveProductPrintConfig(product.id, { ...(product.metadata ?? {}), print_config: clean })
       setSaved(JSON.stringify(config))
       setSeenWith(measurementKey(config))
+      // Medusa keeps products in memory: without this, coming back to the page shows what was there before
+      await queries.invalidateQueries({ queryKey: ["products"] })
       toast.success("Đã lưu cấu hình in")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Không lưu được")

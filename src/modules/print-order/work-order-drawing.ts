@@ -72,7 +72,7 @@ export function drawPlacement(spec: PrintSpec, plan: PrintPlan, config: PrintCon
   const box = [bounds.left - pad, bounds.top - pad, bounds.width + pad * 2, lowest - bounds.top + pad * 2]
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.map((v) => Math.round(v)).join(" ")}" fill="none" font-family="inherit">
-<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${INK}"/></marker></defs>
+<defs><marker id="tip" viewBox="-2 -2 14 14" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${INK}" stroke="#fff" stroke-width="3" paint-order="stroke"/></marker></defs>
 ${cloth.map((d) => `<path d="${d}" fill="${plan.garmentHex ?? "#eeeeea"}" stroke="#777" stroke-width="${line * 1.5}" stroke-linejoin="round"/>`).join("")}
 ${seams.map((d) => `<path d="${d}" stroke="#888" stroke-width="${line}"/>`).join("")}
 ${guide(`M0 ${from}V${bounds.top + bounds.height}`)}${offCentre ? guide(`M0 ${from}H${x}`) : ""}

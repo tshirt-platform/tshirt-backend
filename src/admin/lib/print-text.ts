@@ -17,7 +17,7 @@ export const METHOD_TEXT: Record<PrintMethod, { name: string; when: string }> = 
   dtg: { name: "DTG (in thẳng lên vải)", when: "Máy phun mực thẳng lên vải nên hình mềm, thoáng. Chỉ đẹp trên vải cotton, đặt từ 1 cái." },
   screen: { name: "In lụa", when: "Mỗi màu mực làm một khuôn. Rẻ và bền khi in nhiều cái cùng một hình ít màu, không hợp với ảnh chụp." },
   sublimation: { name: "In chuyển nhiệt", when: "Mực ngấm vào sợi vải nên không bong. Chỉ dùng cho vải polyester màu sáng, như áo thể thao." },
-  vinyl: { name: "Decal (cắt chữ, cắt hình)", when: "Cắt miếng decal một màu rồi ép lên. Hợp với tên, số áo và logo đơn giản, không in được ảnh." },
+  vinyl: { name: "Decal nhiệt (cắt chữ, cắt hình)", when: "Cắt miếng decal một màu rồi ép lên. Hợp với tên, số áo và logo đơn giản, không in được ảnh." },
 }
 
 /** The short name, for lists and sentences */
@@ -65,6 +65,9 @@ export function frameErrors(frame: PrintFrame, problems: PrintSetupProblem[], si
   return errors
 }
 
+/** More than this is a typing mistake, and the renderer refuses it */
+const MAX_LINE_MM = 20
+
 export type QualityErrors = Partial<Record<"dpi" | "min_image_dpi" | "min_line_mm" | "max_colors", string>>
 
 export function qualityErrors(s: PrintSetup): QualityErrors {
@@ -72,7 +75,7 @@ export function qualityErrors(s: PrintSetup): QualityErrors {
   return {
     ...(s.dpi < min || s.dpi > max ? { dpi: `Từ ${min} đến ${max}.` } : {}),
     ...(s.min_image_dpi <= 0 ? { min_image_dpi: "Phải lớn hơn 0." } : {}),
-    ...(s.min_line_mm < 0 ? { min_line_mm: "Không được nhỏ hơn 0." } : {}),
+    ...(!(s.min_line_mm >= 0 && s.min_line_mm <= MAX_LINE_MM) ? { min_line_mm: `Từ 0 đến ${MAX_LINE_MM}.` } : {}),
     ...(s.max_colors !== null && !(Number.isInteger(s.max_colors) && s.max_colors >= 1) ? { max_colors: "Phải là số nguyên từ 1 trở lên." } : {}),
   }
 }

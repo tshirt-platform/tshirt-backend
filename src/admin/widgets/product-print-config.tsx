@@ -18,7 +18,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
   </div>
 )
 
-const PrintConfigWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) => {
+const PrintConfigForm = ({ product }: { product: AdminProduct }) => {
   const form = usePrintForm(product)
   const { config, edit, error, changed } = form
   const type = config.shirt_type ?? "tshirt"
@@ -76,6 +76,9 @@ const PrintConfigWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) =
     </Container>
   )
 }
+
+/** Keyed, because the page stays mounted when search leads from one product straight to another */
+const PrintConfigWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) => <PrintConfigForm key={product.id} product={product} />
 
 export const config = defineWidgetConfig({ zone: "product.details.after" })
 

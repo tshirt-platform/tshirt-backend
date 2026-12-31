@@ -50,7 +50,9 @@ describe("buildPrintPackage", () => {
     const empty = { ...report, ink_mm: null, files: [], warnings: [{ code: "empty", value: null }] }
     const pkg = await build({ renderFiles: async () => readPrintFiles(renderZip(empty, {})) })
     expect(Object.keys(unzipSync(pkg.bytes))).toContain("1001-1-L-BLK01-front-original.png")
-    expect(pkg.processed).toBe(true)
+    expect(pkg.processed).toBe(false)
+    const mirrored = await build({ method: "vinyl", renderFiles: async () => readPrintFiles(renderZip(empty, {})) })
+    expect(JSON.parse(strFromU8(unzipSync(mirrored.bytes)["spec.json"])).prints[0]).toMatchObject({ processed: false, mirrored: false })
   })
 
   it("survives a missing proof but not a missing artwork", async () => {
