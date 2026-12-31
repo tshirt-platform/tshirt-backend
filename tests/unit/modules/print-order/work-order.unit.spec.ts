@@ -24,6 +24,12 @@ function page({ job: j = job, report: r = report, method, config = null, title =
 const read = (html: string) => html.replace(/<style>.*?<\/style>/s, "").replace(/<[^>]+>/g, "")
 
 describe("buildWorkOrderHtml", () => {
+  it("names order, item and side in the heading that every sheet repeats", () => {
+    const head = /<div class="head">(.*?)<\/header>/s.exec(page())?.[1] ?? ""
+    expect(read(head)).toContain("Đơn 1001 · Món 1 · Mặt trước")
+    expect(page()).toContain(".head{display:table-header-group")
+  })
+
   it("gives the size of the ink and how to place it", () => {
     const text = read(page())
     expect(text).toContain("Đơn 1001")

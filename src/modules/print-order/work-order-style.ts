@@ -1,14 +1,17 @@
 /**
  * One A4 page: the pictures take the height that the text leaves. A job with more to say runs on to a
- * second page, so the height is a minimum: with a fixed one the notes were printed over the pictures
+ * second page, so the height is a minimum: with a fixed one the notes were printed over the pictures.
+ * The heading is a table header because browsers repeat that on every page: loose sheets must not be mixed up
  */
 export const WORK_ORDER_CSS = `
 @page{size:A4;margin:10mm}
 *{box-sizing:border-box;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 body{font:13px/1.4 system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:#111;margin:0;background:#fff}
-main{width:189mm;max-width:100%;min-height:276mm;margin:0 auto;display:flex;flex-direction:column;gap:3mm}
+main{width:189mm;max-width:100%;margin:0 auto;display:table;table-layout:fixed}
+.head{display:table-header-group;break-inside:avoid}.rest{display:table-row-group}
+.body{min-height:262mm;display:flex;flex-direction:column;gap:3mm}
 h1{font-size:22px;margin:0}h2{font-size:14px;margin:0 0 1mm}
-header{display:flex;justify-content:space-between;align-items:baseline;gap:4mm;border-bottom:2px solid #111;padding-bottom:2mm}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:4mm;border-bottom:2px solid #111;padding-bottom:2mm;margin-bottom:3mm}
 .facts{display:grid;grid-template-columns:1.9fr 1.5fr 1.1fr .9fr 1.2fr;border:1px solid #999}
 .fact{padding:1.5mm 3mm;border-left:1px solid #999;overflow-wrap:anywhere}.fact:first-child{border-left:0}
 .fact span{display:block;color:#555;font-size:12px}.fact strong{font-size:19px;line-height:1.2}

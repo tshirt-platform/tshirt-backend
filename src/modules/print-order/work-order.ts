@@ -51,7 +51,8 @@ export function buildWorkOrderHtml(input: {
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Phiếu in ${escapeHtml(spec.order_no)}-${spec.item_no} ${SIDE[print.side].toLowerCase()}</title>
 <style>${WORK_ORDER_CSS}</style></head><body><main>
-<header><h1>Phiếu in · Đơn ${escapeHtml(spec.order_no)}</h1><div>Món thứ ${spec.item_no} trong đơn · Mã bản in ${escapeHtml(spec.job_id)}</div></header>
+<div class="head"><header><h1>Đơn ${escapeHtml(spec.order_no)} · Món ${spec.item_no} · ${SIDE[print.side]}</h1><div>Phiếu in · Mã ${escapeHtml(spec.job_id)}</div></header></div>
+<div class="rest"><div class="body">
 <section class="facts">
 ${fact("Sản phẩm", escapeHtml(garment.title ?? "Xem ảnh mẫu"), true)}
 ${fact("Màu", `${color}${escapeHtml(garment.color_name ?? "Chưa rõ")}${code}`)}
@@ -71,6 +72,6 @@ ${drawing ? `<figure class="drawing">${drawing.svg}<figcaption>${drawing.toScale
 ${input.proof ? `<figure>${proofImage(input.proof)}<figcaption>Ảnh mẫu của khách</figcaption></figure>` : ""}
 </section>
 ${notes ? `<section class="notes"><h2>Ghi chú của cửa hàng</h2><p>${escapeHtml(notes)}</p></section>` : ""}
-</main></body></html>
+</div></div></main></body></html>
 `
 }
