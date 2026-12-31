@@ -36,13 +36,15 @@ class BankTransferService extends MedusaService({ TransferPayment, BankTransacti
    * made it dearer than the amounts stored here. An order once let through never goes back to waiting.
    */
   @InjectTransactionManager()
-  async check(id: string, order: { total: number; due: number; captured: number }, @MedusaContext() shared: Shared = {}): Promise<Payment> {
+  async check(id: string, order: { total: number; due: number; captured: number; refunded: number }, @MedusaContext() shared: Shared = {}): Promise<Payment> {
     await lockLedger(shared)
     const payment = await this.retrieveTransferPayment(id, {}, shared)
     const reported = receivedOf(await this.bankTotal(id, shared), numberOrNull(payment.confirmed_total))
     const byHand = order.captured > reported ? { ...IN_MEDUSA, confirmed_total: order.captured, confirmed_at: new Date() } : {}
     if (payment.released_at) return this.updateTransferPayments({ id, ...byHand }, shared)
-    const enough = Math.max(reported, order.captured) >= order.due
+    // A refund makes the order cheaper in Medusa too, so money that went back must not count as enough for it
+    const held = Math.max(reported, order.captured) - Math.max(order.refunded, Number(payment.returned_total))
+    const enough = held >= order.due
     const released_at = enough ? new Date() : null
     return this.updateTransferPayments({ id, total: order.total, due: order.due, released_at, ...byHand }, shared)
   }

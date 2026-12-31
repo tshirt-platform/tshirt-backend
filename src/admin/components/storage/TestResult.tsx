@@ -5,6 +5,7 @@ import type { ProbeResult, ProbeStep, StorageField } from "../../lib/storage"
 const STEP: Record<ProbeStep, string> = {
   write: "Lưu một file thử",
   read: "Đọc lại file",
+  list: "Liệt kê file",
   public: "Mở file qua địa chỉ công khai",
   delete: "Xóa file thử",
 }

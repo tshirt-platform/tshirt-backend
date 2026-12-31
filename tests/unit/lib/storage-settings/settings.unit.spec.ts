@@ -34,6 +34,7 @@ describe("saving a storage", () => {
       const body = Buffer.concat(await req.toArray())
       during?.()
       if (broken || !url.startsWith("/shop")) return res.writeHead(403).end("<Error><Code>AccessDenied</Code></Error>")
+      if (req.url?.includes("list-type=2")) return res.writeHead(200).end("<ListBucketResult></ListBucketResult>")
       if (req.method === "PUT") files.set(url, body)
       const found = files.get(url)
       res.writeHead(found ? 200 : 404).end(req.method === "GET" ? found : undefined)

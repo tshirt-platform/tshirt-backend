@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto"
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
 import { bucketAddress, s3ClientOptions, type S3Settings } from "../design-storage"
 import { explainPublicStatus, explainS3Error, PUBLIC_UNREACHABLE, WRONG_CONTENT, type Problem } from "./problems"
 
 const TIMEOUT_MS = 10_000
 
-export type ProbeStep = "write" | "read" | "public" | "delete"
+export type ProbeStep = "write" | "read" | "list" | "public" | "delete"
 export interface ProbeResult {
   ok: boolean
   steps: { step: ProbeStep; state: "ok" | "failed" | "skipped" }[]
@@ -73,7 +73,7 @@ export async function probeStorage(settings: S3Settings, client: S3Client, limit
   const Bucket = settings.bucket
   const Key = `connection-test/${randomUUID()}.txt`
   const content = `Kiem tra ket noi ${randomUUID()}`
-  const states: Record<ProbeStep, "ok" | "failed" | "skipped"> = { write: "skipped", read: "skipped", public: "skipped", delete: "skipped" }
+  const states: Record<ProbeStep, "ok" | "failed" | "skipped"> = { write: "skipped", read: "skipped", list: "skipped", public: "skipped", delete: "skipped" }
   let problem: Problem | null = null
 
   async function attempt(step: ProbeStep, run: () => Promise<Problem | null>): Promise<void> {
@@ -92,6 +92,11 @@ export async function probeStorage(settings: S3Settings, client: S3Client, limit
       const same = (await out.Body?.transformToString()) === content
       return same ? null : { field: "bucket", message: "File đọc lại không giống file vừa lưu. Hãy xem lại bucket" }
     })
+    // Old exports are found by listing; a key without that right would leave them there for good
+    await attempt("list", async () => {
+      await client.send(new ListObjectsV2Command({ Bucket, Prefix: Key, MaxKeys: 1 }))
+      return null
+    })
     await attempt("public", () => checkPublic(`${bucketAddress(settings)}/${Key}`, content))
     await attempt("delete", async () => {
       await client.send(new DeleteObjectCommand({ Bucket, Key }))
@@ -100,6 +105,6 @@ export async function probeStorage(settings: S3Settings, client: S3Client, limit
   }
   client.destroy()
 
-  const steps = (["write", "read", "public", "delete"] as const).map((step) => ({ step, state: states[step] }))
+  const steps = (["write", "read", "list", "public", "delete"] as const).map((step) => ({ step, state: states[step] }))
   return { ok: problem === null, steps, problem }
 }

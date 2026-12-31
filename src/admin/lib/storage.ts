@@ -28,7 +28,7 @@ export async function loadStorage(): Promise<StorageView> {
   return res.json()
 }
 
-export const testStorage = (input: StorageInput) => send("POST", "/test", input)
+export const testStorage = (input: StorageInput) => send("POST", "/check", input)
 export const saveStorage = (input: StorageInput, force: boolean) => send("PUT", "", { ...input, force })
 export const dropStorage = () => send("DELETE")
 export const forgetPlace = (address: string) => send("DELETE", "/former", { address })

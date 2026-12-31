@@ -26,7 +26,7 @@ export async function saveSettings(settings: PaymentSettings, keys: NewKeys): Pr
 }
 
 export async function runTest(): Promise<TestResult> {
-  return (await call("/admin/transfers/test", json("POST", {}))).json()
+  return (await call("/admin/transfers/check", json("POST", {}))).json()
 }
 
 export async function runSync(): Promise<{ checked: number; added: number }> {

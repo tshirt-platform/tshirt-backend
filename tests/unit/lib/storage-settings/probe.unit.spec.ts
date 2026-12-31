@@ -1,4 +1,4 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
+import { ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
 import { probeBucket, probeStorage } from "../../../../src/lib/storage-settings/probe"
 import { explainPublicStatus, explainS3Error } from "../../../../src/lib/storage-settings/problems"
 
@@ -44,13 +44,13 @@ describe("probeStorage", () => {
   it("stores, reads, opens and removes a file", async () => {
     const result = await probeStorage(settings, client)
     expect(result).toMatchObject({ ok: true, problem: null })
-    expect(states(result)).toEqual(["ok", "ok", "ok", "ok"])
+    expect(states(result)).toEqual(["ok", "ok", "ok", "ok", "ok"])
     expect(page.mock.calls[0][0]).toMatch(/^https:\/\/pub\.example\/connection-test\//)
   })
 
   it("stops when nothing can be written", async () => {
     send.mockRejectedValue(fail("NoSuchBucket", 404))
-    expect(states(await probeStorage(settings, client))).toEqual(["failed", "skipped", "skipped", "skipped"])
+    expect(states(await probeStorage(settings, client))).toEqual(["failed", "skipped", "skipped", "skipped", "skipped"])
   })
 
   it.each([true, false])("finds out whether the bucket's name goes behind the host: %s", async (works) => {
@@ -66,10 +66,21 @@ describe("probeStorage", () => {
     spy.mockRestore()
   })
 
+  it("notices a key that may not list, and still removes its file", async () => {
+    send.mockImplementation(async (command: unknown) => {
+      if (command instanceof ListObjectsV2Command) throw fail("AccessDenied", 403)
+      if (command instanceof PutObjectCommand) stored = String(command.input.Body)
+      return { Body: { transformToString: async () => stored } }
+    })
+    const result = await probeStorage(settings, client)
+    expect(result.ok).toBe(false)
+    expect(states(result)).toEqual(["ok", "ok", "failed", "ok", "ok"])
+  })
+
   it("cleans up even when the public address is wrong", async () => {
     page.mockImplementation(async () => new Response("<html>another site</html>"))
     const result = await probeStorage(settings, client)
-    expect(states(result)).toEqual(["ok", "ok", "failed", "ok"])
+    expect(states(result)).toEqual(["ok", "ok", "ok", "failed", "ok"])
     expect(result.problem?.message).toMatch(/trang khác/)
   })
 

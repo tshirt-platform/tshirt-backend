@@ -26,7 +26,7 @@ moduleIntegrationTestRunner<BankTransferService>({
       service.open({ order_id, plan: "deposit", percent: 50, total: 224000, due: 112000, prefix: "DH" })
     const totalOf = async (p: Payment) => (await service.bankTotals([p.id])).get(p.id) ?? 0
     /** What settling an order asks: is there enough for the order as it is now? */
-    const released = async (p: Payment, order = { total: 224000, due: 112000, captured: 0 }) =>
+    const released = async (p: Payment, order = { total: 224000, due: 112000, captured: 0, refunded: 0 }) =>
       (await service.check(p.id, order)).released_at !== null
 
     describe("the ledger", () => {
@@ -118,15 +118,15 @@ moduleIntegrationTestRunner<BankTransferService>({
       it("compares with the order as it is now, and never takes back what was let through", async () => {
         const p = await open()
         await service.record(incoming({ content: p.code }), ACCOUNT)
-        expect(await released(p, { total: 423000, due: 212000, captured: 0 })).toBe(false)
+        expect(await released(p, { total: 423000, due: 212000, captured: 0, refunded: 0 })).toBe(false)
         expect(Number((await service.retrieveTransferPayment(p.id)).due)).toBe(212000)
         expect(await released(p)).toBe(true)
-        expect(await released(p, { total: 423000, due: 212000, captured: 0 })).toBe(true)
+        expect(await released(p, { total: 423000, due: 212000, captured: 0, refunded: 0 })).toBe(true)
       })
 
       it("asks about a transfer that comes after a capture by hand in Medusa", async () => {
         const p = await open()
-        expect(await released(p, { total: 224000, due: 112000, captured: 112000 })).toBe(true)
+        expect(await released(p, { total: 224000, due: 112000, captured: 112000, refunded: 0 })).toBe(true)
         expect((await service.record(incoming({ content: p.code }), ACCOUNT)).transaction?.review).toBe(true)
         expect(await service.retrieveTransferPayment(p.id)).toMatchObject({ confirmed_by: "Medusa" })
       })
@@ -134,9 +134,16 @@ moduleIntegrationTestRunner<BankTransferService>({
       it("does not take our own captures for ones made by hand", async () => {
         const p = await open()
         await service.record(incoming({ content: p.code }), ACCOUNT)
-        await service.check(p.id, { total: 224000, due: 112000, captured: 112000 })
+        await service.check(p.id, { total: 224000, due: 112000, captured: 112000, refunded: 0 })
         expect((await service.retrieveTransferPayment(p.id)).confirmed_total).toBeNull()
         expect((await service.record(incoming({ content: p.code, amount: 5000 }), ACCOUNT)).transaction?.review).toBe(false)
+      })
+
+      it("does not print for a part-payment that went back, though the refund made the order cheaper", async () => {
+        const p = await open()
+        await service.record(incoming({ content: p.code, amount: 60000 }), ACCOUNT)
+        expect(await released(p, { total: 224000, due: 112000, captured: 60000, refunded: 0 })).toBe(false)
+        expect(await released(p, { total: 120000, due: 60000, captured: 60000, refunded: 60000 })).toBe(false)
       })
 
       it("stays open while Medusa has no place for the money, and remembers what is owed", async () => {

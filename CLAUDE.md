@@ -265,7 +265,7 @@ pending → processing → shipped → delivered
 | GET, POST | `/admin/print-board/:orderId` | One order; move all its jobs a step on, or cancel them |
 | PUT | `/admin/print-board/:orderId/tracking` | Correct the tracking number of a shipped order |
 | GET, PUT, DELETE | `/admin/storage-settings` | Where files are stored; PUT tests first (`force` saves anyway), DELETE goes back to the environment |
-| POST | `/admin/storage-settings/test` | Connection test with a small file, saves nothing |
+| POST | `/admin/storage-settings/check` | Connection test with a small file, saves nothing |
 | DELETE | `/admin/storage-settings/former` | Stop reading older files from a former bucket (`address`); the bucket is left alone |
 | GET | `/admin/private-files/:name` | Download an export: decrypted here, never from the bucket |
 

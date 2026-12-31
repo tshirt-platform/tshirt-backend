@@ -34,7 +34,7 @@ export async function openPayment(scope: Scope, orderId: string, money: OrderMon
 /** Brings the amounts up to date with the order and opens printing when enough is there */
 export const checkPayment = (scope: Scope, payment: Payment, money: OrderMoney): Promise<Payment> =>
   ledger(scope).check(payment.id, {
-    total: money.total, due: dueOf(money.plan, money.total, payment.percent ?? 100), captured: money.captured,
+    total: money.total, due: dueOf(money.plan, money.total, payment.percent ?? 100), captured: money.captured, refunded: money.refunded,
   })
 
 export interface PaymentState extends Money {
@@ -49,7 +49,7 @@ export function paymentState(payment: Payment, bankTotal: number, money: OrderMo
   const [due, returned] = [Number(payment.due), Number(payment.returned_total)]
   const { total, captured, refunded, canceled } = money
   // Capturing by hand in Medusa's own order page counts as an admin saying the money is there
-  const released = payment.released_at !== null || received >= due
+  const released = payment.released_at !== null || received - Math.max(refunded, returned) >= due
   return { due, received, returned, ...moneyOf({ due, released, received, returned, total, captured, refunded, canceled }) }
 }
 
