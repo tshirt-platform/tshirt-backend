@@ -84,6 +84,14 @@ export async function saveHints(id: string, hints: Hint[]): Promise<Mockup> {
   return (await call(`/admin/mockups/${id}/hints`, json("PUT", { hints }))).json()
 }
 
+export type CheckLevel = "good" | "weak" | "bad"
+export type PhotoCheck = { code: string; level: CheckLevel; value: number }
+
+/** Measures whether a print can look real on this photo */
+export async function checkMockup(id: string): Promise<PhotoCheck[]> {
+  return (await call(`/admin/mockups/${id}/checks`)).json()
+}
+
 export const photoUrl = (m: Mockup) => `/admin/mockups/${m.id}/files/photo?v=${m.version}`
 export const sampleUrl = (m: Mockup, hex: string, art: SampleArt, width: number) =>
   `/admin/mockups/${m.id}/sample?hex=${encodeURIComponent(hex)}&art=${art}&width=${width}&v=${m.version}`
