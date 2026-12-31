@@ -1,69 +1,29 @@
 import { ExecArgs } from "@medusajs/framework/types"
-import {
-  ContainerRegistrationKeys,
-  Modules,
-} from "@medusajs/framework/utils"
-import {
-  createCollectionsWorkflow,
-  batchLinkProductsToCollectionWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { batchLinkProductsToCollectionWorkflow } from "@medusajs/medusa/core-flows"
+import { COLLECTIONS, PRODUCTS } from "./seed-data"
+import { ensureCollections } from "./seed-products"
 
-const COLLECTIONS = [
-  { title: "T-shirt", handle: "tshirt", productHandles: ["tshirt-basic", "tshirt-premium"] },
-  { title: "Polo", handle: "polo", productHandles: ["polo"] },
-  { title: "Hoodie", handle: "hoodie", productHandles: ["hoodie"] },
-]
-
+// Creates the collections that are missing and puts our products in them.
+// A product that an admin already placed in some collection stays there.
 export default async function seedCollections({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const productModuleService = container.resolve(Modules.PRODUCT)
+  const collections = await ensureCollections(container, COLLECTIONS.map((c) => c.handle))
 
-  // Check if collections already exist
-  const existingCollections = await productModuleService.listProductCollections(
-    { handle: COLLECTIONS.map((c) => c.handle) }
-  )
-
-  if (existingCollections.length >= COLLECTIONS.length) {
-    logger.info("Collections already exist, skipping.")
-    return
-  }
-
-  // Create collections
-  logger.info("Creating product collections...")
-  const { result: collectionResult } = await createCollectionsWorkflow(
-    container
-  ).run({
-    input: {
-      collections: COLLECTIONS.map((c) => ({
-        title: c.title,
-        handle: c.handle,
-      })),
-    },
+  const { data: products } = await query.graph({
+    entity: "product",
+    fields: ["id", "handle", "collection_id"],
+    filters: { handle: PRODUCTS.map((p) => p.handle) },
   })
 
-  // Link products to collections
-  for (const collDef of COLLECTIONS) {
-    const collection = collectionResult.find((c) => c.handle === collDef.handle)
-    if (!collection) continue
-
-    const { data: products } = await query.graph({
-      entity: "product",
-      fields: ["id"],
-      filters: { handle: collDef.productHandles },
-    })
-
-    if (products.length > 0) {
-      await batchLinkProductsToCollectionWorkflow(container).run({
-        input: {
-          id: collection.id,
-          add: products.map((p) => p.id),
-        },
-      })
-      logger.info(
-        `Linked ${products.length} products to collection "${collDef.title}"`
-      )
-    }
+  for (const { handle, title } of COLLECTIONS) {
+    const own = PRODUCTS.filter((p) => p.collectionHandle === handle).map((p) => p.handle)
+    const add = products.filter((p) => !p.collection_id && own.includes(p.handle)).map((p) => p.id)
+    const id = collections.get(handle)
+    if (!id || add.length === 0) continue
+    await batchLinkProductsToCollectionWorkflow(container).run({ input: { id, add } })
+    logger.info(`Linked ${add.length} products to collection "${title}"`)
   }
 
   logger.info("Finished seeding collections.")

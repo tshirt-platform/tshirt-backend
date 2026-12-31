@@ -1,28 +1,23 @@
-import type { ShirtType } from "@tshirt-platform/shared"
-
-const LABEL: Record<ShirtType, string> = {
-  tshirt: "Áo thun",
-  polo: "Polo",
-  hoodie: "Hoodie",
-}
+import { Label, Select } from "@medusajs/ui"
+import { SHIRT_TYPES, type ShirtType } from "@tshirt-platform/shared"
+import { SHIRT_TYPE_LABEL } from "../../lib/shirt-type"
 
 type Props = {
   value: ShirtType
   onChange: (type: ShirtType) => void
 }
 
-/** The kind of garment decides how large a print may be: a placket or a pocket leaves less room */
+/** The kind of product decides what is measured and drawn: a chest and collar, or a width and height */
 export function ShirtTypeSelect({ value, onChange }: Props) {
   return (
-    <label className="flex items-center gap-x-3 text-sm">
-      <span>Loại áo</span>
-      <select
-        className="bg-ui-bg-field h-8 rounded-md border px-2 text-sm"
-        value={value}
-        onChange={(e) => onChange(e.target.value as ShirtType)}
-      >
-        {(Object.keys(LABEL) as ShirtType[]).map((type) => <option key={type} value={type}>{LABEL[type]}</option>)}
-      </select>
-    </label>
+    <div className="flex max-w-xs flex-col gap-y-1">
+      <Label size="small" htmlFor="shirt-type">Loại sản phẩm</Label>
+      <Select size="small" value={value} onValueChange={(v) => onChange(SHIRT_TYPES.find((t) => t === v) ?? value)}>
+        <Select.Trigger id="shirt-type"><Select.Value /></Select.Trigger>
+        <Select.Content>
+          {SHIRT_TYPES.map((type) => <Select.Item key={type} value={type}>{SHIRT_TYPE_LABEL[type]}</Select.Item>)}
+        </Select.Content>
+      </Select>
+    </div>
   )
 }

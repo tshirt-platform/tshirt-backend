@@ -280,6 +280,20 @@ The storefront saves designs through this service; it is the only place with buc
 - Limits: png 80 MB, jpg 10 MB, json 5 MB
 - Not yet done: rate limiting the upload route, and clearing files of designs that never became an order
 
+## Print Setup per Product
+
+Stored at `product.metadata.print_config` and edited in the "Cấu hình in" widget (`src/admin/widgets/product-print-config.tsx`): type, measurements, print method, quality and one frame per side.
+- `print_config.print` holds method, quality and frames. A product without it gets frames worked out from its size chart, and saving something else does not add it
+- Frames are in mm from the collar (the top edge of a bag) and serve every size, so they must fit the smallest one
+- Bags and panels (`tote`, `other`) keep width x height in the size chart through `panelRow`, with collar depth 0
+- The rules live in `src/admin/lib/print-form.ts` and `print-frames.ts` (pure, unit tested)
+
+Scripts for a database that is already in use; both leave alone what an admin set:
+```bash
+npx medusa exec ./src/scripts/seed.ts                  # only adds products that never existed (deleted ones stay deleted)
+npx medusa exec ./src/scripts/backfill-print-config.ts # adds a print setup and photos where there are none
+```
+
 ## Lessons Learned
 
 ### defineLink — Custom module `linkable` is empty at import time
