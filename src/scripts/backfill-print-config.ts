@@ -1,11 +1,11 @@
 import type { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
-import { parsePrintConfig } from "@tshirt-platform/shared"
-import { buildPrintConfig, PRODUCTS } from "./seed-data"
+import { backfilled } from "./backfill-config"
+import { PRODUCTS } from "./seed-data"
 
-// Adds print_config to seeded products that were created before it existed, and the ready-made
-// mockups to those that have no photos. Everything an admin has set is left alone.
+// Adds print_config to seeded products that were created before it existed, and the ready-made mockups
+// and print frames to those that have none. Everything an admin has set is left alone.
 export default async function backfillPrintConfig({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
@@ -21,11 +21,8 @@ export default async function backfillPrintConfig({ container }: ExecArgs) {
     const def = PRODUCTS.find((p) => p.handle === product.handle)
     const metadata = (product.metadata ?? {}) as Record<string, unknown>
     if (!def) continue
-    const fresh = buildPrintConfig(def)
-    const current = parsePrintConfig(metadata.print_config)
-    const hasPhotos = Object.keys(current?.mockups ?? {}).length > 0
-    if (metadata.print_config && (!current || hasPhotos || !fresh.mockups)) continue
-    const print_config = current ? { ...current, mockups: fresh.mockups } : fresh
+    const print_config = backfilled(metadata.print_config, def)
+    if (!print_config) continue
 
     await updateProductsWorkflow(container).run({
       input: {
