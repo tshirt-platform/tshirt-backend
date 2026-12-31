@@ -6,8 +6,10 @@ import { changeMockup, type Mockup, type SampleArt } from "../../lib/api"
 import { HintEditor } from "./HintEditor"
 import { LightControls } from "./LightControls"
 import { MeshEditor } from "./MeshEditor"
+import { PhotoChecks } from "./PhotoChecks"
 import { SamplePicture } from "./SamplePicture"
 import { useMockupTask } from "./useMockupTask"
+import { usePhotoChecks } from "./usePhotoChecks"
 
 type Props = { mockup: Mockup; colors: GarmentColor[]; onChanged: (m: Mockup) => void; onClose: () => void }
 
@@ -22,7 +24,15 @@ export function MockupEditor({ mockup, colors, onChanged, onClose }: Props) {
   const [hex, setHex] = useState(choices[0].hex)
   const [art, setArt] = useState<SampleArt>("design")
 
+  const [close, setClose] = useState(false)
+  const [warnedAt, setWarnedAt] = useState<number | null>(null)
+  const checks = usePhotoChecks(mockup)
+  const poor = checks.lines?.some((l) => l.level === "bad") ?? false
+  const warned = poor && warnedAt === mockup.version
+
   async function approve() {
+    // A photo that measures badly takes a second click, after the reasons have been seen
+    if (poor && !warned) return setWarnedAt(mockup.version)
     if (await task.run(() => changeMockup(mockup.id, { checked: true }))) onClose()
   }
 
@@ -30,7 +40,10 @@ export function MockupEditor({ mockup, colors, onChanged, onClose }: Props) {
     <FocusModal open onOpenChange={(open) => !open && onClose()}>
       <FocusModal.Content>
         <FocusModal.Header>
-          <Button size="small" isLoading={task.busy} onClick={() => void approve()}>Ảnh này dùng được</Button>
+          {warned && <p role="alert" className="text-ui-fg-error text-sm">Ảnh có phép đo không đạt, hình in sẽ trông như dán lên áo.</p>}
+          <Button size="small" variant={warned ? "danger" : "primary"} isLoading={task.busy} disabled={!checks.lines && !checks.failed} onKeyDown={(e) => e.repeat && e.preventDefault()} onClick={(e) => e.detail < 2 && void approve()}>
+            {warned ? "Vẫn cho khách thấy" : "Ảnh này dùng được"}
+          </Button>
         </FocusModal.Header>
         <FocusModal.Body className="overflow-y-auto p-6">
           <FocusModal.Title className="mb-1 text-lg font-medium">{mockup.name}</FocusModal.Title>
@@ -57,7 +70,10 @@ export function MockupEditor({ mockup, colors, onChanged, onClose }: Props) {
                   </Button>
                 ))}
               </div>
-              <SamplePicture mockup={mockup} hex={hex} art={art} width={900} fit />
+              <SamplePicture mockup={mockup} hex={hex} art={art} width={close ? 1800 : 900} fit close={close} />
+              <Button size="small" variant="secondary" className="self-start" onClick={() => setClose(!close)}>
+                {close ? "Xem cả ảnh" : "Soi gần ngực áo"}
+              </Button>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Màu vải">
                 {choices.map((c) => (
                   <button
@@ -72,6 +88,7 @@ export function MockupEditor({ mockup, colors, onChanged, onClose }: Props) {
                   />
                 ))}
               </div>
+              <PhotoChecks {...checks} />
               <LightControls mockup={mockup} task={task} />
             </aside>
           </div>

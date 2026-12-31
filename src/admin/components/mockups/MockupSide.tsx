@@ -79,7 +79,7 @@ export function MockupSide({ side, ids, mockups, colors, onIds, onChanged }: Pro
           <label className="bg-ui-bg-subtle hover:bg-ui-bg-subtle-hover focus-within:border-ui-border-interactive flex flex-1 cursor-pointer flex-col items-center justify-center gap-y-1 rounded-lg border border-dashed p-3 text-center text-sm">
             <span className="font-medium">{uploading ? "Đang tách áo…" : "Tải ảnh mới"}</span>
             <span className="text-ui-fg-subtle text-xs">
-              {uploading ? "Mất khoảng 10 giây" : "Người mặc áo trơn trắng hoặc đen, thấy rõ thân áo. File JPG hoặc PNG, rộng từ 1200 px, nặng bao nhiêu cũng được"}
+              {uploading ? "Mất khoảng 10 giây" : "Người mặc áo trơn trắng hoặc đen, chụp từ đầu đến hông, thấy nếp vải, tóc và tay không che ngực. File JPG hoặc PNG gốc, rộng từ 1800 px"}
             </span>
             <input
               type="file"
