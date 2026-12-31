@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { AdjustmentsDone, Trash } from "@medusajs/icons"
+import { Adjustments, Trash } from "@medusajs/icons"
 import { Button, IconButton, Input, Label, Select } from "@medusajs/ui"
 import { LINE_RANGES, MAX_LINE_LENGTH, TEMPLATE_FONTS } from "../../../lib/design-templates/lines"
 import { withSize, withWords } from "../../lib/template-form"
@@ -45,7 +45,7 @@ export function LineEditor({ line, number, height, autoFocus, onChange, onRemove
           />
         </div>
         <Button size="small" variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <AdjustmentsDone /> {open ? "Thu gọn" : "Kiểu chữ"}
+          <Adjustments /> {open ? "Thu gọn" : "Kiểu chữ"}
         </Button>
         {onRemove && (
           <IconButton size="small" variant="transparent" aria-label={`Xoá dòng ${number}`} onClick={onRemove}><Trash /></IconButton>
@@ -66,7 +66,7 @@ export function LineEditor({ line, number, height, autoFocus, onChange, onRemove
           <ColorField label="Dải nền phía sau" optional value={line.band} onChange={(band) => set({ band })} />
           <div className="flex flex-col">
             <Slider label="Cỡ" shown={`${Math.round(line.width / 8)}% khổ in`} value={line.width} min={LINE_RANGES.width[0]} max={LINE_RANGES.width[1]} step={5} onChange={(v) => onChange(withSize(line, v))} />
-            <Slider label="Lên, xuống" shown={`Cách đỉnh ${Math.round(line.y / 8)}%`} step={2} {...slider("y")} />
+            <Slider label="Lên, xuống" shown={`${Math.round(line.y / 8)}% từ trên`} step={2} {...slider("y")} />
             <Slider label="Trái, phải" shown={sideways(line.x ?? 0)} step={8} {...slider("x")} />
             <Slider label="Nghiêng" shown={tilt(line.angle ?? 0)} step={1} {...slider("angle")} />
             <Slider label="Uốn cong" shown={bend(line.curve ?? 0)} step={2} {...slider("curve")} />

@@ -31,6 +31,7 @@ export const forStore = (t: DesignTemplateRow) => ({
   cloth: t.cloth,
   lines: linesOf(t),
   picture: pictureOf(t),
+  thumb_version: t.thumb_key && versionOf(t.thumb_key),
 })
 
 export const forAdmin = (t: DesignTemplateRow) => ({
@@ -38,5 +39,4 @@ export const forAdmin = (t: DesignTemplateRow) => ({
   is_visible: t.is_visible,
   product_types: t.product_types,
   product_ids: t.product_ids,
-  thumb_version: t.thumb_key && versionOf(t.thumb_key),
 })

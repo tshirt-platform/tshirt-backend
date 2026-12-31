@@ -52,12 +52,10 @@ export function TemplateCard({ template, colors, products, place, busy, onEdit, 
           <Words template={template} dark={cloth.is_dark} />
         )}
       </button>
-      <div className="flex items-start justify-between gap-x-2 px-1">
-        <div className="min-w-0">
-          <Text size="small" weight="plus" className="truncate" title={template.name}>{template.name}</Text>
-          <Text size="xsmall" className="text-ui-fg-subtle truncate" title={offerText(template, products)}>{offerText(template, products)}</Text>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 px-1">
+        <Text size="small" weight="plus" className="min-w-0 flex-1 truncate" title={template.name}>{template.name}</Text>
         <Badge size="2xsmall" color={template.is_visible ? "green" : "grey"} className="shrink-0">{template.is_visible ? "Đang hiện" : "Đang ẩn"}</Badge>
+        <Text size="xsmall" className="text-ui-fg-subtle w-full truncate" title={offerText(template, products)}>{offerText(template, products)}</Text>
       </div>
       <div className="mt-auto flex items-center gap-x-1">
         <Button size="small" variant="secondary" className="flex-1" onClick={onCopy}><SquareTwoStack /> Nhân bản</Button>

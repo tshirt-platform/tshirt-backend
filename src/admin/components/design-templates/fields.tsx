@@ -8,7 +8,7 @@ export function Slider({ label, shown, value, min, max, step, onChange }: Slider
     <label className="flex items-center gap-x-3 text-sm">
       <span className="text-ui-fg-subtle w-24 shrink-0">{label}</span>
       <input type="range" min={min} max={max} step={step} value={value} aria-valuetext={shown} className="h-8 min-w-0 flex-1" onChange={(e) => onChange(Number(e.target.value))} />
-      <span className="w-24 text-right tabular-nums">{shown}</span>
+      <span className="w-28 shrink-0 text-right tabular-nums">{shown}</span>
     </label>
   )
 }

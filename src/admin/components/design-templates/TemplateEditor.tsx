@@ -76,7 +76,7 @@ export function TemplateEditor({ start, origins, colors, products, onClose, onSa
             </div>
             <aside className="bg-ui-bg-base sticky top-0 z-10 -mx-4 flex flex-col gap-y-1 px-4 py-2 lg:order-last lg:mx-0 lg:p-0 lg:top-6">
               {kind === "text" ? <PreviewPane preview={preview} /> : <PicturePreview src={picture?.url ?? stored} cloths={cloths} />}
-              <p className="text-ui-fg-subtle text-xs">Trên vải {cloths[0].name.toLowerCase()} và vải {cloths[1].name.toLowerCase()}. Màu chữ tự đổi nếu chìm vào vải.</p>
+              <p className="text-ui-fg-subtle text-xs">Trên vải {cloths[0].name.toLowerCase()} và vải {cloths[1].name.toLowerCase()}.{kind === "text" && " Màu chữ tự đổi nếu chìm vào vải."}</p>
             </aside>
             <div className="flex min-w-0 flex-col gap-y-8">
               {kind === "text" ? (

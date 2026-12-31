@@ -8,7 +8,7 @@ import { readPicture, versionOf } from "./files"
  */
 export async function sendPicture(req: MedusaRequest, res: MedusaResponse, template: DesignTemplateRow | null, scope: "public" | "private"): Promise<void> {
   const { file } = req.params
-  const key = file === "picture" ? template?.picture_key : file === "thumb" ? template?.thumb_key : null
+  const key = file === "picture" ? template?.picture_key : file === "thumb" ? (template?.thumb_key ?? template?.picture_key) : null
   try {
     const found = key ? await readPicture(key) : null
     if (!key || !found) {
