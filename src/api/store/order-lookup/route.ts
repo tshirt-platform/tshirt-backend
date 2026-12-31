@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { clientKey, createRateLimiter } from "../../../lib/rate-limit"
+import { loadPayment } from "../../../lib/transfer/payment"
 import { parseOrderRef, sameEmail, toTrackingView, type JobInput, type OrderInput } from "../../../lib/order-tracking/lookup"
 
 const bodySchema = z.object({
@@ -59,5 +60,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   }
   const jobs = await printOrder.listPrintJobs({ order_id: order.id }, { order: { created_at: "ASC" } })
 
-  res.json({ order: toTrackingView(order, jobs) })
+  const transfer = await loadPayment(req.scope, order.id)
+
+  res.json({ order: toTrackingView(order, jobs, transfer?.state ?? null) })
 }

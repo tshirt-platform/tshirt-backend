@@ -1,4 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto"
+import type { PaymentState } from "../transfer/payment"
+import { methodOfProvider } from "../transfer/plans"
 
 export type OrderRef = { id: string } | { displayId: number }
 
@@ -82,7 +84,7 @@ function designsOf(metadata: OrderItemInput["metadata"]) {
  * meant for the print shop stay out; totals are recomputed from the lines because the
  * order query does not sum them.
  */
-export function toTrackingView(order: OrderInput, jobs: JobInput[]) {
+export function toTrackingView(order: OrderInput, jobs: JobInput[], transfer: PaymentState | null = null) {
   const items = (order.items ?? []).map((i) => ({
     id: i.id,
     title: i.title,
@@ -117,8 +119,12 @@ export function toTrackingView(order: OrderInput, jobs: JobInput[]) {
         }
       : null,
     payment: {
-      method: !provider || provider === "pp_system_default" ? "cod" : provider,
+      method: provider ? (methodOfProvider(provider) ?? provider) : "cod",
       status: collection?.status ?? "not_paid",
+      transfer: transfer && {
+        waiting: transfer.waiting, due: transfer.due, received: transfer.received,
+        missing: transfer.missing, on_delivery: transfer.on_delivery, to_return: transfer.to_return,
+      },
     },
     note: typeof order.metadata?.note === "string" ? order.metadata.note : null,
     jobs: jobs.map((j) => ({

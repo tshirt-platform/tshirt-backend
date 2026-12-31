@@ -1,7 +1,9 @@
-import type { PrintJobStatus, PrintMethod } from "@tshirt-platform/shared"
+import type { PrintMethod } from "@tshirt-platform/shared"
+import type { BoardStatus } from "./board"
 
 // Shared by the API messages and the admin page, so both name a step the same way
-export const STATUS_LABEL: Record<PrintJobStatus, string> = {
+export const STATUS_LABEL: Record<BoardStatus, string> = {
+  waiting_payment: "Chờ chuyển khoản",
   pending: "Chờ duyệt bản in",
   proof_approved: "Chờ in",
   processing: "Đang in",

@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { boardDeps, unpaidReason } from "../../../../lib/print-board/load"
 import { updatePrintJobSchema } from "../validators"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
@@ -29,6 +30,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const { status, tracking_number, notes } = parsed.data
 
   try {
+    const { order_id } = await printOrderService.retrievePrintJob(id)
+    const unpaid = status === "cancelled" ? null : await unpaidReason(boardDeps(req.scope), order_id)
+    if (unpaid) {
+      res.status(400).json({ message: unpaid })
+      return
+    }
     await printOrderService.updateStatus(id, status, notes)
 
     if (tracking_number !== undefined) {
