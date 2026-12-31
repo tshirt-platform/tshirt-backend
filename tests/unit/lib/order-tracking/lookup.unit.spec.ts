@@ -81,10 +81,10 @@ describe("toTrackingView", () => {
   })
 
   it("says where the print goes on the shirt", () => {
-    const placement = { print_size_mm: { width: 264, height: 336 }, top_offset_mm: 130, artwork_px: { width: 1, height: 1 } }
+    const placement = { print_size_mm: { width: 264, height: 336 }, top_offset_mm: 130, horizontal_offset_mm: 100, artwork_px: { width: 1, height: 1 } }
     const designs = [{ side: "front", png_url: "https://f/a.png", placement }]
     const v = toTrackingView({ ...order, items: [{ id: "li_9", title: "Tee", unit_price: 1, metadata: { designs } }] }, [])
-    expect(v.items[0].designs[0].print).toEqual({ side: "front", width_mm: 264, height_mm: 336, top_mm: 130 })
+    expect(v.items[0].designs[0].print).toEqual({ side: "front", width_mm: 264, height_mm: 336, top_mm: 130, offset_x_mm: 100 })
   })
 
   it("keeps print-shop material and internal fields out", () => {

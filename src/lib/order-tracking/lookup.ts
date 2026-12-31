@@ -58,10 +58,12 @@ export interface JobInput {
 
 /** Size and place of the print, for drawing it on a shirt */
 function printOf(placement: unknown, side: "front" | "back") {
-  const p = placement as { print_size_mm?: { width?: unknown; height?: unknown }; top_offset_mm?: unknown } | null | undefined
+  const p = placement as { print_size_mm?: { width?: unknown; height?: unknown }; top_offset_mm?: unknown; horizontal_offset_mm?: unknown } | null | undefined
   const [width, height, top] = [p?.print_size_mm?.width, p?.print_size_mm?.height, p?.top_offset_mm]
   if (typeof width !== "number" || typeof height !== "number" || typeof top !== "number") return null
-  return { side, width_mm: width, height_mm: height, top_mm: top }
+  // Orders placed before frames could be moved sideways carry no offset
+  const offset = typeof p?.horizontal_offset_mm === "number" ? p.horizontal_offset_mm : 0
+  return { side, width_mm: width, height_mm: height, top_mm: top, offset_x_mm: offset }
 }
 
 function designsOf(metadata: OrderItemInput["metadata"]) {
