@@ -50,7 +50,7 @@ export async function saveTracking(orderId: string, trackingNumber: string): Pro
 
 const DOWNLOAD_ERRORS: Record<number, string> = {
   404: "Không tìm thấy bản in này. Hãy tải lại trang.",
-  422: "File thiết kế nằm ở địa chỉ chưa được phép tải. Người quản trị kỹ thuật cần kiểm tra DESIGN_FILE_ORIGINS.",
+  422: "File thiết kế nằm ở địa chỉ chưa được phép tải. Người quản trị kỹ thuật cần thêm địa chỉ đó vào DESIGN_FILE_ORIGINS.",
   502: "Không lấy được file thiết kế từ kho lưu trữ. Hãy thử lại sau ít phút.",
 }
 

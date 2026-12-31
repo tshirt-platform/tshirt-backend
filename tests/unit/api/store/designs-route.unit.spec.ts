@@ -1,11 +1,12 @@
 import { Readable } from "node:stream"
 
 const storage = { put: jest.fn(), get: jest.fn() }
-jest.mock("../../../../src/lib/design-storage/storage", () => ({
-  ...jest.requireActual("../../../../src/lib/design-storage/storage"),
-  getDesignStorage: () => storage,
+jest.mock("../../../../src/lib/design-storage/current", () => ({
+  getDesignStorage: async () => storage,
+  readDesignFile: (key: string) => storage.get(key),
 }))
 
+import { StorageNotConfiguredError } from "../../../../src/lib/design-storage"
 import { GET, PUT } from "../../../../src/api/store/designs/[designId]/[side]/[kind]/route"
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)])
@@ -80,6 +81,16 @@ describe("PUT /store/designs/:designId/:side/:kind", () => {
     await PUT(makeReq(PNG) as never, res as never)
     expect(res.status).toHaveBeenCalledWith(502)
     expect(JSON.stringify(res.json.mock.calls)).not.toContain("secret")
+  })
+})
+
+describe("a shop without storage", () => {
+  it("answers 503 in words the customer can pass on", async () => {
+    storage.put.mockRejectedValue(new StorageNotConfiguredError(false))
+    const res = makeRes()
+    await PUT(makeReq(PNG) as never, res as never)
+    expect(res.status).toHaveBeenCalledWith(503)
+    expect(res.json.mock.calls[0][0].message).toMatch(/báo cho cửa hàng/)
   })
 })
 

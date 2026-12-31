@@ -1,10 +1,12 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import {
   KINDS,
+  StorageNotConfiguredError,
   checkDesignFile,
   designKey,
   getDesignStorage,
   parseDesignFileRef,
+  readDesignFile,
 } from "../../../../../../lib/design-storage"
 import { clientKey, createRateLimiter } from "../../../../../../lib/rate-limit"
 
@@ -62,6 +64,11 @@ export async function PUT(req: MedusaRequest, res: MedusaResponse): Promise<void
     res.status(201).json({ url })
   } catch (e) {
     console.error("[design-storage] upload failed:", e)
+    if (e instanceof StorageNotConfiguredError) {
+      // The store shows this to the customer, who can only pass it on
+      res.status(503).json({ message: "cửa hàng chưa cài nơi lưu file, hãy báo cho cửa hàng" })
+      return
+    }
     res.status(502).json({ message: "Could not store the file" })
   }
 }
@@ -78,7 +85,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   }
 
   try {
-    const bytes = await (await getDesignStorage()).get(designKey(ref))
+    const bytes = await readDesignFile(designKey(ref))
     if (!bytes) {
       res.status(404).json({ message: "Not found" })
       return

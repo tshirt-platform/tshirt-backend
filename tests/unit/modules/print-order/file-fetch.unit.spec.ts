@@ -1,3 +1,4 @@
+import { LocalDesignStorage, localAddress } from "../../../../src/lib/design-storage"
 import {
   allowedFileOrigins,
   fetchDesignFile,
@@ -53,6 +54,27 @@ describe("allowedFileOrigins", () => {
     ;(process.env as Record<string, string | undefined>).NODE_ENV = "production"
     expect(allowedFileOrigins("")).toEqual([])
   })
+})
+
+describe("fetchDesignFile on the shop's own storage", () => {
+  const key = "designs/ece4b0c2-b387/front.png"
+
+  it("reads the file by its key instead of calling the address", async () => {
+    const read = jest.spyOn(LocalDesignStorage.prototype, "get").mockResolvedValue(Buffer.from([7]))
+    const spy = jest.spyOn(global, "fetch")
+    expect(Array.from(await fetchDesignFile(`${localAddress()}/${key}`, []))).toEqual([7])
+    expect(read).toHaveBeenCalledWith(key)
+    expect(spy).not.toHaveBeenCalled()
+
+    read.mockResolvedValue(null)
+    await expect(fetchDesignFile(`${localAddress()}/${key}`, [])).rejects.toThrow("No stored file")
+    jest.restoreAllMocks()
+  })
+
+  it.each(["/../admin/users", "/uploads/photo.png", "/designs/short/front.png", "/designs/ece4b0c2-b387/front.png/../../x"])(
+    "opens nothing else on that address: %s",
+    (path) => expect(fetchDesignFile(`${localAddress()}${path}`, [])).rejects.toBeInstanceOf(DisallowedFileUrlError)
+  )
 })
 
 describe("fetchDesignFile", () => {

@@ -1,5 +1,3 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises"
-import path from "node:path"
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
 
 export interface DesignStorage {
@@ -19,7 +17,20 @@ export interface S3Settings {
   publicUrl?: string
 }
 
-const trimSlash = (s: string) => s.replace(/\/+$/, "")
+/** The address files of a bucket start with, without a slash at the end */
+export function bucketAddress(settings: S3Settings): string {
+  return trimSlash(settings.publicUrl ?? `https://${settings.bucket}.s3.${settings.region}.amazonaws.com`)
+}
+
+export const trimSlash = (s: string): string => s.replace(/\/+$/, "")
+
+/** Also used by the file module, so product photos and designs talk to the bucket in the same way */
+export const S3_CLIENT_OPTIONS = {
+  // Newer SDKs sign a CRC32 checksum into uploads by default, which R2 and other S3 clones reject
+  requestChecksumCalculation: "WHEN_REQUIRED",
+  // A wrong address must fail, not keep a customer waiting
+  requestHandler: { connectionTimeout: 5_000, requestTimeout: 60_000 },
+} as const
 
 export class S3DesignStorage implements DesignStorage {
   private readonly client: S3Client
@@ -29,16 +40,15 @@ export class S3DesignStorage implements DesignStorage {
     if (settings.endpoint && !settings.publicUrl) {
       throw new Error("S3_PUBLIC_URL is required when S3_ENDPOINT is set")
     }
-    this.baseUrl = trimSlash(
-      settings.publicUrl ?? `https://${settings.bucket}.s3.${settings.region}.amazonaws.com`
-    )
+    this.baseUrl = bucketAddress(settings)
     this.client =
       client ??
       new S3Client({
         region: settings.region,
         endpoint: settings.endpoint,
-        // Newer SDKs sign a CRC32 checksum into uploads by default, which R2 and other S3 clones reject
-        requestChecksumCalculation: "WHEN_REQUIRED",
+        // R2 takes both ways of naming the bucket, most other S3 clones only this one
+        forcePathStyle: Boolean(settings.endpoint),
+        ...S3_CLIENT_OPTIONS,
         credentials:
           settings.accessKeyId && settings.secretAccessKey
             ? { accessKeyId: settings.accessKeyId, secretAccessKey: settings.secretAccessKey }
@@ -68,65 +78,4 @@ export class S3DesignStorage implements DesignStorage {
       throw e
     }
   }
-}
-
-/** Development stand-in for a bucket: files go under Medusa's own /static directory */
-export class LocalDesignStorage implements DesignStorage {
-  private readonly root: string
-  private readonly baseUrl: string
-
-  constructor(root: string, publicBaseUrl: string) {
-    this.root = path.resolve(root)
-    this.baseUrl = trimSlash(publicBaseUrl)
-  }
-
-  private resolve(key: string): string {
-    const target = path.resolve(this.root, key)
-    if (!target.startsWith(this.root + path.sep)) throw new Error("Storage key escapes the storage root")
-    return target
-  }
-
-  async put(key: string, body: Buffer): Promise<string> {
-    const target = this.resolve(key)
-    await mkdir(path.dirname(target), { recursive: true })
-    await writeFile(target, body)
-    return `${this.baseUrl}/static/${key}`
-  }
-
-  async get(key: string): Promise<Buffer | null> {
-    try {
-      return await readFile(this.resolve(key))
-    } catch (e) {
-      if ((e as { code?: string }).code === "ENOENT") return null
-      throw e
-    }
-  }
-}
-
-/** S3 or R2 when a bucket is configured; local disk outside production; otherwise no storage at all */
-export function createDesignStorage(env: NodeJS.ProcessEnv = process.env): DesignStorage {
-  if (env.S3_BUCKET_NAME) {
-    return new S3DesignStorage({
-      bucket: env.S3_BUCKET_NAME,
-      region: env.AWS_REGION || "auto",
-      endpoint: env.S3_ENDPOINT || undefined,
-      accessKeyId: env.AWS_ACCESS_KEY_ID || undefined,
-      secretAccessKey: env.AWS_SECRET_ACCESS_KEY || undefined,
-      publicUrl: env.S3_PUBLIC_URL || undefined,
-    })
-  }
-  if (env.NODE_ENV === "production") {
-    throw new Error("S3_BUCKET_NAME is not configured")
-  }
-  return new LocalDesignStorage(
-    path.join(process.cwd(), "static"),
-    env.BACKEND_PUBLIC_URL || "http://localhost:9000"
-  )
-}
-
-let cached: DesignStorage | null = null
-
-/** Asynchronous because the shop can choose its bucket in the admin, which lives in the database */
-export async function getDesignStorage(): Promise<DesignStorage> {
-  return (cached ??= createDesignStorage())
 }

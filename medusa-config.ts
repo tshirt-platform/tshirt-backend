@@ -25,5 +25,6 @@ module.exports = defineConfig({
   modules: [
     { resolve: "./src/modules/print-order" },
     { resolve: "./src/modules/shop-settings" },
+    { resolve: "@medusajs/medusa/file", options: { providers: [{ resolve: "./src/modules/shop-file", id: "shop" }] } },
   ],
 })

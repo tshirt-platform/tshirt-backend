@@ -2,11 +2,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { PutObjectCommand } from "@aws-sdk/client-s3"
-import {
-  LocalDesignStorage,
-  S3DesignStorage,
-  createDesignStorage,
-} from "../../../../src/lib/design-storage/storage"
+import { LocalDesignStorage } from "../../../../src/lib/design-storage/local"
+import { S3DesignStorage } from "../../../../src/lib/design-storage/storage"
 
 describe("S3DesignStorage", () => {
   const base = { bucket: "tshirt-store", region: "auto" }
@@ -90,20 +87,5 @@ describe("LocalDesignStorage", () => {
     const storage = new LocalDesignStorage(root, "http://x")
     await expect(storage.put("../escape.png", Buffer.from("x"))).rejects.toThrow(/escapes/)
     await expect(storage.get("../../etc/passwd")).rejects.toThrow(/escapes/)
-  })
-})
-
-describe("createDesignStorage", () => {
-  it("uses the bucket when one is configured", () => {
-    const s = createDesignStorage({ S3_BUCKET_NAME: "b", S3_PUBLIC_URL: "https://p", NODE_ENV: "production" } as never)
-    expect(s).toBeInstanceOf(S3DesignStorage)
-  })
-
-  it("uses local disk in development", () => {
-    expect(createDesignStorage({ NODE_ENV: "development" } as never)).toBeInstanceOf(LocalDesignStorage)
-  })
-
-  it("has no fallback in production", () => {
-    expect(() => createDesignStorage({ NODE_ENV: "production" } as never)).toThrow(/S3_BUCKET_NAME/)
   })
 })

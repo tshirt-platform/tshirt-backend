@@ -65,11 +65,12 @@ export function checkEnv(env: NodeJS.ProcessEnv): EnvReport {
       errors.push("S3_ENDPOINT (R2 or another S3 clone) needs S3_PUBLIC_URL, the address files are served from")
     }
   } else {
-    problem("S3_BUCKET_NAME is not set: design files would go to local disk, which a deploy wipes")
-  }
-
-  if (production && !isSet(env.DESIGN_FILE_ORIGINS)) {
-    errors.push("DESIGN_FILE_ORIGINS is not set: the print package could not download any design file")
+    // The database is not open yet, so whether the shop chose a bucket in the admin cannot be told here
+    warnings.push(
+      production
+        ? "S3_BUCKET_NAME is not set: until a bucket is chosen in the admin (Settings > Lưu trữ file), nothing can be uploaded"
+        : "S3_BUCKET_NAME is not set: unless a bucket is chosen in the admin, files go to ./static"
+    )
   }
 
   if (isSet(env.ADMIN_SESSION_TTL_HOURS)) {

@@ -9,7 +9,7 @@ describe("api middlewares", () => {
   })
 
   it("requires an admin session for print orders and mockups", () => {
-    for (const path of ["/admin/print-orders*", "/admin/print-board*", "/admin/mockups*"]) {
+    for (const path of ["/admin/print-orders*", "/admin/print-board*", "/admin/mockups*", "/admin/storage-settings*"]) {
       const route = routes.find((r) => r.matcher === path)
       expect(route?.middlewares).toHaveLength(1)
     }

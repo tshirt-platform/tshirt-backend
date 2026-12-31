@@ -31,3 +31,8 @@ export function parseDesignFileRef(params: Record<string, unknown>): DesignFileR
 export function designKey({ designId, side, kind }: DesignFileRef): string {
   return `designs/${designId}/${side}.${kind}`
 }
+
+const DESIGN_KEY_PATTERN = /^designs\/[A-Za-z0-9-]{8,64}\/(front|back)\.(png|json|jpg)$/
+
+/** For keys taken from an address: only what designKey could have built is ever looked up */
+export const isDesignKey = (key: string): boolean => DESIGN_KEY_PATTERN.test(key)

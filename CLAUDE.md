@@ -25,7 +25,8 @@ COOKIE_SECRET=<change-in-production>
 STORE_CORS=http://localhost:3000
 ADMIN_CORS=http://localhost:9000
 AUTH_CORS=http://localhost:3000,http://localhost:9000
-# Design file storage. Leave S3_BUCKET_NAME empty in development to keep files in ./static.
+# File storage. Optional: a bucket chosen in the admin (Settings > Lưu trữ file) wins over these.
+# With neither, development keeps files in ./static and production refuses uploads.
 # Cloudflare R2: AWS_REGION=auto, S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
 AWS_REGION=ap-southeast-1
 AWS_ACCESS_KEY_ID=
@@ -34,7 +35,7 @@ S3_BUCKET_NAME=
 S3_ENDPOINT=
 # Where the bucket is served from (r2.dev URL or custom domain); required with S3_ENDPOINT
 S3_PUBLIC_URL=
-# Origins the print package may download design files from (comma separated)
+# Extra origins the print package may download design files from (comma separated). The shop's own storage needs no entry
 DESIGN_FILE_ORIGINS=
 # Used to build file URLs in development
 BACKEND_PUBLIC_URL=http://localhost:9000
@@ -261,6 +262,8 @@ pending → processing → shipped → delivered
 | GET | `/admin/print-board` | Orders with their print jobs, searchable |
 | GET, POST | `/admin/print-board/:orderId` | One order; move all its jobs a step on, or cancel them |
 | PUT | `/admin/print-board/:orderId/tracking` | Correct the tracking number of a shipped order |
+| GET, PUT, DELETE | `/admin/storage-settings` | Where files are stored; PUT tests first (`force` saves anyway), DELETE goes back to the environment |
+| POST | `/admin/storage-settings/test` | Connection test with a small file, saves nothing |
 
 The "Đơn in" page (`src/admin/routes/print-orders/`) and the "In áo" widget on an order use the print-board routes.
 
@@ -273,6 +276,11 @@ The storefront saves designs through this service; it is the only place with buc
 | GET | `/store/designs/:designId/:side/json` or `/png` | Read an editor scene or a print file back (no bucket CORS needed) |
 
 - Files live at `designs/{designId}/{side}.{kind}` in S3 or R2 (`src/lib/design-storage`), or in `./static` in development
+- `getDesignStorage()` follows the settings without a restart: at once where they were saved, within 10 seconds on other
+  instances. Settings are the "storage" group of `src/modules/shop-settings`; the rules are in `design-storage/plan.ts`
+- Files are never moved. Every former place stays in `previous` and is read when the bucket in use lacks the file, so
+  read designs with `readDesignFile()`, not straight from the bucket. `fetchDesignFile()` turns the shop's own addresses into a key
+- Product photos and exports take the same bucket through `src/modules/shop-file` (Medusa's File Module), under `uploads/`
 - Admin downloads the print package → brings to print shop. `src/modules/print-order/`: `print-plan.ts` decides method, white
   layer and limits; tshirt-render (`POST /print-files`) makes the files and measures the ink; `work-order*.ts` draws the A4 page
 - Sizes and positions given to the shop are those of the ink. The frame in `placement` is only the area a customer could

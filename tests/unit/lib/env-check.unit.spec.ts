@@ -35,12 +35,16 @@ describe("checkEnv", () => {
   })
 
   it("requires the settings production cannot work without", () => {
-    const { errors } = checkEnv({ ...good, DATABASE_URL: "", REDIS_URL: undefined, DESIGN_FILE_ORIGINS: undefined, S3_BUCKET_NAME: undefined })
+    const { errors } = checkEnv({ ...good, DATABASE_URL: "", REDIS_URL: undefined })
     const text = errors.join("\n")
     expect(text).toMatch(/DATABASE_URL/)
     expect(text).toMatch(/REDIS_URL/)
-    expect(text).toMatch(/DESIGN_FILE_ORIGINS/)
-    expect(text).toMatch(/S3_BUCKET_NAME/)
+  })
+
+  it("starts in production without a bucket or file origins, since the shop can choose a bucket in the admin", () => {
+    const { errors, warnings } = checkEnv({ ...good, S3_BUCKET_NAME: undefined, DESIGN_FILE_ORIGINS: undefined })
+    expect(errors).toEqual([])
+    expect(warnings.join()).toMatch(/S3_BUCKET_NAME.*admin/)
   })
 
   it("catches half-configured storage in any environment", () => {
