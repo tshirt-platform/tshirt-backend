@@ -29,7 +29,7 @@ export function AccountSection({ draft, onChange }: Props) {
         <Field id="account-holder" label="Tên chủ tài khoản" hint="Ghi đúng như trên app ngân hàng để khách đối chiếu.">
           <Input id="account-holder" autoComplete="off" value={draft.account_holder} onChange={(e) => onChange({ account_holder: e.target.value })} />
         </Field>
-        <Field id="virtual-account" label="Số tài khoản ảo (nếu có)" hint="Chỉ điền VA chính thức: một dãy số tài khoản đầy đủ, khách chuyển thẳng vào được. VA theo nội dung (mã ngắn như TKP001) thì ghi ở ô bên cạnh.">
+        <Field id="virtual-account" label="Số tài khoản ảo (nếu có)" hint="Chỉ điền VA chính thức: một dãy số tài khoản đầy đủ, khách chuyển thẳng vào được. VA theo nội dung (mã ngắn như TKP001) thì ghi vào ô “Chữ cố định trong nội dung”.">
           <Input id="virtual-account" autoComplete="off" value={draft.virtual_account} onChange={(e) => onChange({ virtual_account: e.target.value })} />
         </Field>
         <Field id="memo-words" label="Chữ cố định trong nội dung (nếu có)" hint="Ví dụ SEVQR với VietinBank, hoặc TKP001 nếu SePay cấp cho bạn VA theo nội dung.">
