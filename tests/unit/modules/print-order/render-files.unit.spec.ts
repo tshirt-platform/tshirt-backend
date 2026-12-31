@@ -1,4 +1,4 @@
-import { requestPrintFiles, readPrintFiles } from "../../../../src/modules/print-order/render-files"
+import { ArtworkRefusedError, requestPrintFiles, readPrintFiles } from "../../../../src/modules/print-order/render-files"
 import { strFromU8 } from "fflate"
 import { renderZip, report } from "./fixtures"
 
@@ -51,8 +51,12 @@ describe("requestPrintFiles", () => {
     expect((form.get("artwork") as Blob).size).toBe(3)
   })
 
-  it("fails on an error answer", async () => {
-    fetchMock.mockResolvedValue(new Response("nope", { status: 422 }))
-    await expect(requestPrintFiles(new Uint8Array(1), request)).rejects.toThrow("answered 422")
-  })
+  it.each([[422, true], [413, true], [401, false], [404, false], [500, false]])(
+    "tells a refused artwork from a broken renderer: %d", async (status, refused) => {
+      fetchMock.mockResolvedValue(new Response("nope", { status }))
+      const error = await requestPrintFiles(new Uint8Array(1), request).catch((e: unknown) => e)
+      expect(error).toMatchObject({ message: expect.stringContaining(`answered ${status}`) })
+      expect(error instanceof ArtworkRefusedError).toBe(refused)
+    }
+  )
 })

@@ -22,11 +22,11 @@ export function colorToken(job: Pick<NamedJob, "color_name" | "supplier_color_co
   return fileToken(job.supplier_color_code || job.color_name || "") || "NOCOLOR"
 }
 
-/** The start of every print file's name: {order}-{item}-{size}-{colour}-{side} */
+/** The start of every print file's name: {order}-{item}-{size}-{colour}-{side}. The renderer takes 120 characters */
 export function printName(orderNo: string, itemNo: number, job: NamedJob): string {
-  const size = fileToken(job.garment_size ?? "") || "NOSIZE"
-  const order = fileToken(orderNo) || "ORDER"
-  return `${order}-${itemNo}-${size}-${colorToken(job)}-${job.side ?? "front"}`
+  const size = fileToken(job.garment_size ?? "").slice(0, 20) || "NOSIZE"
+  const order = fileToken(orderNo).slice(0, 40) || "ORDER"
+  return `${order}-${itemNo}-${size}-${colorToken(job).slice(0, 30)}-${job.side ?? "front"}`
 }
 
 export function proofFileName(job: NamedJob): string {

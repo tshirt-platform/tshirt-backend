@@ -55,6 +55,10 @@ describe("buildPrintSpec", () => {
     expect(spec.warnings.map((w) => w.code)).toEqual(["not_processed"])
   })
 
+  it("does not suggest trying again when the artwork itself was refused", () => {
+    expect(codes({ report: null, refused: true })).toEqual(["artwork_refused"])
+  })
+
   it("flags a legacy job that has no placement or garment data", () => {
     const legacy = { id: "pj_9", order_id: "o", design_png_url: "https://s3/a.png" }
     expect(codes({ job: legacy, report: null, hasProof: false })).toEqual([
@@ -68,7 +72,7 @@ describe("buildPrintSpec", () => {
     expect(warning).toMatchObject({ code: "thin_lines", value: 0.31 })
     expect(warning.problem).toContain("0,3 mm")
     expect(warning.problem).toContain("0,7 mm")
-    expect(codes({ report: { ...report, ink_mm: null, warnings: [{ code: "empty", value: null }] } })).toEqual(["empty"])
+    expect(codes({ report: { ...report, ink_mm: null, warnings: [{ code: "size_mismatch", value: 20 }, { code: "empty", value: null }] } })).toEqual(["empty"])
   })
 
   it("warns about a dark garment without white ink even when the renderer is down", () => {

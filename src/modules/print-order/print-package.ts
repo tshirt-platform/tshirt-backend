@@ -3,7 +3,7 @@ import type { PrintMethod } from "@tshirt-platform/shared"
 import { fileToken, printName, proofFileName } from "./file-names"
 import { planPrint, type OrderContext, type PrintPlan } from "./print-plan"
 import { buildPrintSpec, type JobForSpec, type SpecPrint } from "./print-spec"
-import type { RenderedFiles, RenderFiles } from "./render-files"
+import { ArtworkRefusedError, type RenderedFiles, type RenderFiles } from "./render-files"
 import { drawPlacement } from "./work-order-drawing"
 import { buildWorkOrderHtml } from "./work-order"
 
@@ -28,12 +28,14 @@ type PackageInput = {
   logger?: Logger
 }
 
-/** Null when the files cannot be made; the package then goes out with the customer's own file and says so */
-async function render(input: PackageInput, plan: PrintPlan, artwork: Uint8Array, name: string): Promise<RenderedFiles | null> {
+type Rendering = { rendered: RenderedFiles | null; refused: boolean }
+
+/** Nothing when the files cannot be made; the package then goes out with the customer's own file and says so */
+async function render(input: PackageInput, plan: PrintPlan, artwork: Uint8Array, name: string): Promise<Rendering> {
   // Without a recorded size there is nothing to scale to
-  if (!plan.placement) return null
+  if (!plan.placement) return { rendered: null, refused: false }
   try {
-    return await input.renderFiles(artwork, {
+    const rendered = await input.renderFiles(artwork, {
       method: plan.method,
       dpi: plan.placement.dpi,
       frame_mm: plan.placement.print_size_mm,
@@ -43,9 +45,10 @@ async function render(input: PackageInput, plan: PrintPlan, artwork: Uint8Array,
       max_colors: plan.maxColors,
       name,
     })
+    return { rendered, refused: false }
   } catch (error) {
     input.logger?.warn(`Print files for job ${input.job.id} not made: ${error instanceof Error ? error.message : String(error)}`)
-    return null
+    return { rendered: null, refused: error instanceof ArtworkRefusedError }
   }
 }
 
@@ -71,7 +74,7 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
 
   // The artwork is the deliverable, so failing to get it fails the package
   const [artwork, proof] = await Promise.all([input.fetchFile(job.design_png_url), fetchProof(input)])
-  const rendered = await render(input, plan, artwork, name)
+  const { rendered, refused } = await render(input, plan, artwork, name)
 
   const original = `${name}-original.png`
   const useOriginal = !rendered || rendered.report.files.length === 0
@@ -85,6 +88,7 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
     job,
     plan,
     report: rendered?.report ?? null,
+    refused,
     files: listed,
     hasProof: proof !== null,
   })

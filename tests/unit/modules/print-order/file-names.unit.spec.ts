@@ -24,6 +24,11 @@ describe("naming standard", () => {
     expect(colorToken({ color_name: null, supplier_color_code: null })).toBe("NOCOLOR")
   })
 
+  it("stays within what the renderer takes, whatever a customer sent", () => {
+    const long = "A".repeat(500)
+    expect(printName(long, 999, { ...job, garment_size: long, supplier_color_code: long }).length).toBeLessThanOrEqual(120)
+  })
+
   it("never lets an order number or size escape the file name", () => {
     expect(printName("../../evil", 1, { ...job, garment_size: "L/../x" })).toBe("EVIL-1-LX-BLK01-front")
   })
