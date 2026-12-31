@@ -97,7 +97,7 @@ describe("toTrackingView", () => {
 
   it("describes payment, address, note and jobs", () => {
     const v = toTrackingView(order, jobs)
-    expect(v.payment).toEqual({ method: "cod", status: "authorized" })
+    expect(v.payment).toEqual({ method: "cod", status: "authorized", transfer: null })
     expect(v.shipping_address).toEqual({ name: "Nguyễn Văn A", phone: "0912345678", line: "12 Phố Huế", ward: "Phường Ba Đình", province: "Hà Nội" })
     expect(v.note).toBe("Giao buổi sáng")
     expect(v.jobs).toEqual([{ id: "pj_1", order_item_id: "li_1", side: "front", status: "processing", tracking_number: null }])

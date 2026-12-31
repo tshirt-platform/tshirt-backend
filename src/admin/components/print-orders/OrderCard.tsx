@@ -3,6 +3,7 @@ import { Badge, Container, Text } from "@medusajs/ui"
 import { formatDate, formatMoney, type BoardOrder } from "../../lib/print-board"
 import { OrderActions } from "./OrderActions"
 import { OrderPrints } from "./OrderPrints"
+import { PaymentLines } from "./PaymentLines"
 import { PrintStatus } from "./PrintStatus"
 
 export function OrderCard({ order, onChanged }: { order: BoardOrder; onChanged: () => void | Promise<void> }) {
@@ -34,7 +35,10 @@ export function OrderCard({ order, onChanged }: { order: BoardOrder; onChanged: 
             <span className="text-ui-fg-subtle">{order.cod_total === null ? "Tổng đơn: " : "Thu hộ (COD): "}</span>
             <span className="font-medium">{formatMoney(order.cod_total ?? order.total, order.currency_code)}</span>
           </Text>
-          {order.cod_total === null && <Text size="small" className="text-ui-fg-subtle">Không cần thu tiền khi giao</Text>}
+          {order.cod_total === null && !order.order_canceled && (
+            <Text size="small" className="text-ui-fg-subtle">Không cần thu tiền khi giao</Text>
+          )}
+          <PaymentLines order={order} onChanged={onChanged} />
         </div>
       </div>
     </Container>

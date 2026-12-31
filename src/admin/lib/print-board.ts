@@ -48,6 +48,15 @@ export async function saveTracking(orderId: string, trackingNumber: string): Pro
   await call(`/admin/print-board/${orderId}/tracking`, json("PUT", { tracking_number: trackingNumber }))
 }
 
+/** `total` is everything received for the order so far, as the admin saw it at the bank */
+export async function confirmReceived(orderId: string, total: number, note: string): Promise<void> {
+  await call(`/admin/print-board/${orderId}/payment`, json("POST", { action: "received", total, note }))
+}
+
+export async function confirmReturned(orderId: string, amount: number, note: string): Promise<void> {
+  await call(`/admin/print-board/${orderId}/payment`, json("POST", { action: "returned", amount, note }))
+}
+
 const DOWNLOAD_ERRORS: Record<number, string> = {
   404: "Không tìm thấy bản in này. Hãy tải lại trang.",
   422: "File thiết kế nằm ở địa chỉ chưa được phép tải. Người quản trị kỹ thuật cần kiểm tra DESIGN_FILE_ORIGINS.",

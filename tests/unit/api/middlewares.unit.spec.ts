@@ -9,7 +9,7 @@ describe("api middlewares", () => {
   })
 
   it("requires an admin session for print orders and mockups", () => {
-    for (const path of ["/admin/print-orders*", "/admin/print-board*", "/admin/mockups*"]) {
+    for (const path of ["/admin/print-orders*", "/admin/print-board*", "/admin/mockups*", "/admin/transfers*"]) {
       const route = routes.find((r) => r.matcher === path)
       expect(route?.middlewares).toHaveLength(1)
     }
@@ -19,6 +19,7 @@ describe("api middlewares", () => {
     const raw = routes.filter((r) => r.bodyParser === false).map((r) => `${(r.methods ?? r.method)?.join(",")}:${r.matcher}`)
     expect(raw.sort()).toEqual([
       "POST:/admin/mockups",
+      "POST:/webhooks/sepay",
       "PUT:/store/designs/:designId/:side/:kind",
     ])
   })

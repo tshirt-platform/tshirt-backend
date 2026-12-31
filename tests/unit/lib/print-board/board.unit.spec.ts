@@ -25,8 +25,18 @@ describe("groupByOrder", () => {
       ["order_01C", "cancelled", 1], ["order_01B", "proof_approved", 1], ["order_01A", "pending", 2],
     ])
     expect(countByStatus(groups)).toEqual({
-      all: 3, pending: 1, proof_approved: 1, processing: 0, shipped: 0, delivered: 0, cancelled: 1,
+      all: 3, waiting_payment: 0, pending: 1, proof_approved: 1, processing: 0, shipped: 0, delivered: 0, cancelled: 1,
     })
+  })
+})
+
+describe("orders waiting for a transfer", () => {
+  it("stand in front of the print steps, unless they were printed anyway or cancelled", () => {
+    const groups = groupByOrder([
+      job("a", "pending", "order_01A"), job("b", "processing", "order_01B"), job("c", "cancelled", "order_01C"),
+    ], new Set(["order_01A", "order_01B", "order_01C"]))
+    expect(groups.map((g) => g.status)).toEqual(["cancelled", "processing", "waiting_payment"])
+    expect(countByStatus(groups)).toMatchObject({ all: 3, waiting_payment: 1, pending: 0 })
   })
 })
 

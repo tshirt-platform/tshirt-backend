@@ -1,16 +1,19 @@
 import { useState } from "react"
 import { Button, Select, Text, toast } from "@medusajs/ui"
-import { PRINT_METHOD_IDS, type PrintJobStatus, type PrintMethod } from "@tshirt-platform/shared"
+import { PRINT_METHOD_IDS, type PrintMethod } from "@tshirt-platform/shared"
+import type { BoardStatus } from "../../../lib/print-board/board"
 import { METHOD_LABEL } from "../../../lib/print-board/labels"
 import { downloadPackage, sideLabel, type BoardJob } from "../../lib/print-board"
 import { PrintStatus } from "./PrintStatus"
 
 /** One printed side: its preview, how it is printed, and its own status when the order's sides are at different steps */
-export function PrintSide({ job, orderStatus }: { job: BoardJob; orderStatus: PrintJobStatus }) {
+export function PrintSide({ job, orderStatus }: { job: BoardJob; orderStatus: BoardStatus }) {
   const [loading, setLoading] = useState(false)
   // Only for the download: the order keeps the method it was placed with
   const [method, setMethod] = useState<PrintMethod>(job.method)
   const label = sideLabel(job.side)
+  // Waiting for money is said once, on the order
+  const usual = orderStatus === "waiting_payment" ? "pending" : orderStatus
 
   async function download() {
     setLoading(true)
@@ -58,7 +61,7 @@ export function PrintSide({ job, orderStatus }: { job: BoardJob; orderStatus: Pr
       <Button size="small" variant="secondary" className="w-full" isLoading={loading} onClick={download}>
         Tải file in
       </Button>
-      {job.status !== orderStatus && <PrintStatus status={job.status} />}
+      {job.status !== usual && <PrintStatus status={job.status} />}
     </div>
   )
 }

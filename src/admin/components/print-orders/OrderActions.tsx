@@ -14,7 +14,8 @@ export function OrderActions({ order, onChanged }: Props) {
   const confirm = usePrompt()
   const [busy, setBusy] = useState<PrintJobStatus | null>(null)
   const [shipping, setShipping] = useState(false)
-  const next = NEXT_STEP[order.status]
+  // While the money is on its way the order has another button, next to its amounts
+  const next = order.status === "waiting_payment" ? undefined : NEXT_STEP[order.status]
   const cancellable = canCancel(order.jobs)
 
   async function move(to: PrintJobStatus, done: string, tracking?: string) {

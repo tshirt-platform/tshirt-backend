@@ -7,6 +7,7 @@ type Props = { value: string; counts?: BoardPage["counts"]; onChange: (status: s
 
 const TABS = [
   { status: "", key: "all", label: "Tất cả" } as const,
+  { status: "waiting_payment", key: "waiting_payment", label: STATUS_LABEL.waiting_payment } as const,
   ...PRINT_JOB_STATUSES.map((s) => ({ status: s, key: s, label: STATUS_LABEL[s] })),
 ]
 

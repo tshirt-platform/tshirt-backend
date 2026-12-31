@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ArrowPath, Swatch } from "@medusajs/icons"
 import { Button, Container, Heading, Input, Skeleton, Text } from "@medusajs/ui"
@@ -71,6 +71,12 @@ const PrintOrdersPage = () => {
           </div>
         </div>
         <StatusTabs value={status} counts={data?.counts} onChange={(s) => show({ status: s })} />
+        {status === "waiting_payment" && (
+          <Text size="small" className="text-ui-fg-subtle">
+            Đơn tự sang “Chờ duyệt bản in” khi tiền về. Khách báo đã chuyển mà đơn vẫn chờ?{" "}
+            <Link to="/settings/payments?tab=transactions" className="text-ui-fg-interactive">Xem các khoản tiền đã về</Link>
+          </Text>
+        )}
       </Container>
 
       {error && (

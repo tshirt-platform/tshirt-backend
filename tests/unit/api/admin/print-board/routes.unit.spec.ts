@@ -5,7 +5,9 @@ import { PUT } from "../../../../../src/api/admin/print-board/[orderId]/tracking
 type Job = { id: string; order_id: string; status: string }
 
 const query = { graph: jest.fn() }
-const store = { listPrintJobs: jest.fn(), updatePrintJobs: jest.fn() }
+const store = {
+  listPrintJobs: jest.fn(), updatePrintJobs: jest.fn(), listTransferPayments: jest.fn(), bankTotals: jest.fn(),
+}
 let jobs: Job[]
 
 const makeRes = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis() })
@@ -20,6 +22,8 @@ async function run(handler: typeof list, req: object) {
 }
 
 beforeEach(() => {
+  store.listTransferPayments.mockReset().mockResolvedValue([])
+  store.bankTotals.mockReset().mockResolvedValue(new Map())
   jobs = [
     { id: "pj_1", order_id: "order_01A", status: "pending" },
     { id: "pj_2", order_id: "order_01A", status: "pending" },
@@ -126,6 +130,42 @@ describe("POST /admin/print-board/:orderId", () => {
     }
     expect((await post("order_none", { status: "proof_approved" })).code).toBe(404)
     expect(store.updatePrintJobs).not.toHaveBeenCalled()
+  })
+})
+
+describe("an order waiting for its deposit", () => {
+  const payment = {
+    id: "tpay_1", order_id: "order_01C", code: "DH23456789AB", plan: "deposit", percent: 50, total: 224000, due: 112000,
+    released_at: null as Date | null, confirmed_total: null, confirmed_at: null, returned_total: 0,
+  }
+  beforeEach(() => {
+    store.listTransferPayments.mockImplementation(async () => [payment])
+    const plain = query.graph.getMockImplementation()
+    query.graph.mockImplementation(async (q: object) => {
+      const { data } = await plain?.(q)
+      return { data: data.map((o: { id: string }) => (o.id === "order_01C"
+        ? { ...o, status: "pending", total: 224000, payment_collections: [{ payments: [{ id: "pay_1", provider_id: "pp_sepay_deposit", amount: 224000 }] }] }
+        : o)) }
+    })
+  })
+
+  it("is listed as waiting and not as ready to print", async () => {
+    const { body } = await run(list, { query: { status: "waiting_payment" } })
+    expect(body).toMatchObject({ count: 1, counts: { all: 3, waiting_payment: 1, pending: 1 } })
+    expect(body.orders[0]).toMatchObject({ status: "waiting_payment", cod_total: 112000, payment: { missing: 112000 } })
+  })
+
+  it("cannot go to print, but can be cancelled", async () => {
+    const refused = await run(POST, { params: { orderId: "order_01C" }, body: { status: "proof_approved" } })
+    expect(refused).toMatchObject({ code: 400, body: { message: expect.stringContaining("chưa nhận đủ tiền") } })
+    expect(store.updatePrintJobs).not.toHaveBeenCalled()
+    expect((await run(POST, { params: { orderId: "order_01C" }, body: { status: "cancelled" } })).code).toBe(200)
+  })
+
+  it("goes to print once the bank reported the deposit", async () => {
+    store.bankTotals.mockResolvedValue(new Map([["tpay_1", 112000]]))
+    const moved = await run(POST, { params: { orderId: "order_01C" }, body: { status: "proof_approved" } })
+    expect(moved.body.order).toMatchObject({ status: "proof_approved", cod_total: 112000 })
   })
 })
 
