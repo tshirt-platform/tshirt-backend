@@ -41,7 +41,7 @@ export function MockupEditor({ mockup, colors, onChanged, onClose }: Props) {
       <FocusModal.Content>
         <FocusModal.Header>
           {warned && <p role="alert" className="text-ui-fg-error text-sm">Ảnh có phép đo không đạt, hình in sẽ trông như dán lên áo.</p>}
-          <Button size="small" variant={warned ? "danger" : "primary"} isLoading={task.busy} disabled={!checks.lines && !checks.failed} onClick={(e) => e.detail < 2 && void approve()}>
+          <Button size="small" variant={warned ? "danger" : "primary"} isLoading={task.busy} disabled={!checks.lines && !checks.failed} onKeyDown={(e) => e.repeat && e.preventDefault()} onClick={(e) => e.detail < 2 && void approve()}>
             {warned ? "Vẫn cho khách thấy" : "Ảnh này dùng được"}
           </Button>
         </FocusModal.Header>
@@ -71,7 +71,7 @@ export function MockupEditor({ mockup, colors, onChanged, onClose }: Props) {
                 ))}
               </div>
               <SamplePicture mockup={mockup} hex={hex} art={art} width={close ? 1800 : 900} fit close={close} />
-              <Button size="small" variant="secondary" className="self-start" aria-pressed={close} onClick={() => setClose(!close)}>
+              <Button size="small" variant="secondary" className="self-start" onClick={() => setClose(!close)}>
                 {close ? "Xem cả ảnh" : "Soi gần ngực áo"}
               </Button>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Màu vải">
