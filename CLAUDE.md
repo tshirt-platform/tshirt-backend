@@ -309,7 +309,7 @@ Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, 
 | GET | `/store/transfer-payments/:orderId` | What an order still has to transfer; polled by the payment page |
 | GET | `/store/transfer-payments/:orderId/qr` | The QR as a PNG file for the phone's share sheet (fetched from vietqr.app) |
 | POST | `/webhooks/sepay` | SePay reports a transaction (HMAC or API key). Refuses everything while no key is set |
-| GET, POST | `/admin/transfers/settings`, POST `/test`, POST `/sync` | Settings, self test, reconcile now |
+| GET, POST | `/admin/transfers/settings`, POST `/check`, POST `/sync` | Settings, self test, reconcile now |
 | GET, POST | `/admin/transfers/transactions[/:id]` | Transactions; assign one to an order, set it aside |
 | POST | `/admin/print-board/:orderId/payment` | An admin confirms money received, or given back |
 
