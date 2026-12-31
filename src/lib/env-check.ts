@@ -1,3 +1,5 @@
+import { cleanAddress } from "./design-storage/storage"
+
 export interface EnvReport {
   /** Problems that make the server unsafe or unable to work; startup stops on these in production */
   errors: string[]
@@ -39,8 +41,10 @@ export function checkEnv(env: NodeJS.ProcessEnv): EnvReport {
   if (!isSet(env.DATABASE_URL)) errors.push("DATABASE_URL is not set")
   if (production && !isSet(env.REDIS_URL)) errors.push("REDIS_URL is not set (production needs Redis for events and caching)")
 
-  for (const name of ["JWT_SECRET", "COOKIE_SECRET"] as const) {
+  for (const name of ["JWT_SECRET", "COOKIE_SECRET", "SETTINGS_ENCRYPTION_KEY"] as const) {
     const value = env[name]
+    // Without a key of its own the shop's settings use one derived from JWT_SECRET
+    if (!isSet(value) && name === "SETTINGS_ENCRYPTION_KEY") continue
     if (!isSet(value)) problem(`${name} is not set; Medusa would fall back to a known default`)
     else if (WEAK_SECRETS.has(value.toLowerCase())) problem(`${name} is a well-known placeholder`)
     else if (value.length < MIN_SECRET_LENGTH) problem(`${name} is shorter than ${MIN_SECRET_LENGTH} characters`)
@@ -65,11 +69,18 @@ export function checkEnv(env: NodeJS.ProcessEnv): EnvReport {
       errors.push("S3_ENDPOINT (R2 or another S3 clone) needs S3_PUBLIC_URL, the address files are served from")
     }
   } else {
-    problem("S3_BUCKET_NAME is not set: design files would go to local disk, which a deploy wipes")
+    // The database is not open yet, so whether the shop chose a bucket in the admin cannot be told here
+    warnings.push(
+      production
+        ? "S3_BUCKET_NAME is not set: until a bucket is chosen in the admin (Settings > Lưu trữ file), nothing can be uploaded"
+        : "S3_BUCKET_NAME is not set: unless a bucket is chosen in the admin, files go to ./static"
+    )
   }
 
-  if (production && !isSet(env.DESIGN_FILE_ORIGINS)) {
-    errors.push("DESIGN_FILE_ORIGINS is not set: the print package could not download any design file")
+  for (const name of ["BACKEND_PUBLIC_URL", "S3_PUBLIC_URL"] as const) {
+    if (isSet(env[name]) && !cleanAddress(env[name])) {
+      warnings.push(`${name} is not an absolute address such as https://files.example.com: files behind it cannot be found`)
+    }
   }
 
   if (isSet(env.ADMIN_SESSION_TTL_HOURS)) {

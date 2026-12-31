@@ -1,12 +1,10 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { Readable } from "node:stream"
 import { PutObjectCommand } from "@aws-sdk/client-s3"
-import {
-  LocalDesignStorage,
-  S3DesignStorage,
-  createDesignStorage,
-} from "../../../../src/lib/design-storage/storage"
+import { LocalDesignStorage } from "../../../../src/lib/design-storage/local"
+import { S3DesignStorage } from "../../../../src/lib/design-storage/s3"
 
 describe("S3DesignStorage", () => {
   const base = { bucket: "tshirt-store", region: "auto" }
@@ -55,7 +53,7 @@ describe("S3DesignStorage", () => {
   })
 
   it("reads bytes back and treats a missing object as null", async () => {
-    const body = { transformToByteArray: async () => new Uint8Array([104, 105]) }
+    const body = Readable.from([Buffer.from("h"), Buffer.from("i")])
     const send = jest
       .fn()
       .mockResolvedValueOnce({ Body: body })
@@ -77,33 +75,24 @@ describe("LocalDesignStorage", () => {
   afterEach(() => rm(root, { recursive: true, force: true }))
 
   it("writes under the root and points at Medusa's /static", async () => {
-    const storage = new LocalDesignStorage(root, "http://localhost:9000/")
+    const storage = new LocalDesignStorage(root, "http://localhost:9000/static")
     const url = await storage.put("designs/abc12345/front.png", Buffer.from("png-bytes"))
 
     expect(url).toBe("http://localhost:9000/static/designs/abc12345/front.png")
     expect(await readFile(path.join(root, "designs/abc12345/front.png"), "utf8")).toBe("png-bytes")
     expect((await storage.get("designs/abc12345/front.png"))?.toString()).toBe("png-bytes")
     expect(await storage.get("designs/none/front.png")).toBeNull()
+    expect(await storage.open("designs/none/front.png")).toBeNull()
+    expect(await storage.list("designs/abc12345/")).toEqual(["designs/abc12345/front.png"])
+    expect(await storage.list("private/")).toEqual([])
+    await storage.remove("designs/abc12345/front.png")
+    await storage.remove("designs/abc12345/front.png")
+    expect(await storage.has("designs/abc12345/front.png")).toBe(false)
   })
 
   it("refuses keys that climb out of the root", async () => {
     const storage = new LocalDesignStorage(root, "http://x")
     await expect(storage.put("../escape.png", Buffer.from("x"))).rejects.toThrow(/escapes/)
     await expect(storage.get("../../etc/passwd")).rejects.toThrow(/escapes/)
-  })
-})
-
-describe("createDesignStorage", () => {
-  it("uses the bucket when one is configured", () => {
-    const s = createDesignStorage({ S3_BUCKET_NAME: "b", S3_PUBLIC_URL: "https://p", NODE_ENV: "production" } as never)
-    expect(s).toBeInstanceOf(S3DesignStorage)
-  })
-
-  it("uses local disk in development", () => {
-    expect(createDesignStorage({ NODE_ENV: "development" } as never)).toBeInstanceOf(LocalDesignStorage)
-  })
-
-  it("has no fallback in production", () => {
-    expect(() => createDesignStorage({ NODE_ENV: "production" } as never)).toThrow(/S3_BUCKET_NAME/)
   })
 })

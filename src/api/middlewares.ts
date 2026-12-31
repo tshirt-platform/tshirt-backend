@@ -16,11 +16,19 @@ export default defineMiddlewares({
       matcher: "/admin/mockups*",
       middlewares: [adminAuth],
     },
+    { matcher: "/admin/storage-settings*", middlewares: [adminAuth] },
+    { matcher: "/admin/private-files*", middlewares: [adminAuth] },
+    { matcher: "/admin/design-templates*", middlewares: [adminAuth] },
+    // A template's picture is sent as raw bytes
+    { matcher: "/admin/design-templates/files", method: ["POST"], bodyParser: false },
     // Uploads are streamed to the render service, so the body must stay unparsed
     { matcher: "/admin/mockups", method: ["POST"], bodyParser: false },
     // Every outline drawn so far is sent again; at the render service's limits that is about 400 KB
     { matcher: "/admin/mockups/:id/hints", method: ["PUT"], bodyParser: { sizeLimit: "1mb" } },
     // Design files are raw bytes (PNG, JPEG or scene JSON) that the route reads and checks itself
     { matcher: "/store/designs/:designId/:side/:kind", method: ["PUT"], bodyParser: false },
+    { matcher: "/admin/transfers*", middlewares: [adminAuth] },
+    // Signed over its raw bytes, which the route reads itself
+    { matcher: "/webhooks/sepay", method: ["POST"], bodyParser: false },
   ],
 })

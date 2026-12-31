@@ -25,7 +25,8 @@ COOKIE_SECRET=<change-in-production>
 STORE_CORS=http://localhost:3000
 ADMIN_CORS=http://localhost:9000
 AUTH_CORS=http://localhost:3000,http://localhost:9000
-# Design file storage. Leave S3_BUCKET_NAME empty in development to keep files in ./static.
+# File storage. Optional: a bucket chosen in the admin (Settings > Lưu trữ file) wins over these.
+# With neither, development keeps files in ./static and production refuses uploads.
 # Cloudflare R2: AWS_REGION=auto, S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
 AWS_REGION=ap-southeast-1
 AWS_ACCESS_KEY_ID=
@@ -34,7 +35,9 @@ S3_BUCKET_NAME=
 S3_ENDPOINT=
 # Where the bucket is served from (r2.dev URL or custom domain); required with S3_ENDPOINT
 S3_PUBLIC_URL=
-# Origins the print package may download design files from (comma separated)
+# "true" for servers that want the bucket behind the host (MinIO). The admin's connection test finds this out by itself
+S3_FORCE_PATH_STYLE=
+# Extra origins the print package may download design files from (comma separated). The shop's own storage needs no entry
 DESIGN_FILE_ORIGINS=
 # Used to build file URLs in development
 BACKEND_PUBLIC_URL=http://localhost:9000
@@ -261,6 +264,10 @@ pending → processing → shipped → delivered
 | GET | `/admin/print-board` | Orders with their print jobs, searchable |
 | GET, POST | `/admin/print-board/:orderId` | One order; move all its jobs a step on, or cancel them |
 | PUT | `/admin/print-board/:orderId/tracking` | Correct the tracking number of a shipped order |
+| GET, PUT, DELETE | `/admin/storage-settings` | Where files are stored; PUT tests first (`force` saves anyway), DELETE goes back to the environment |
+| POST | `/admin/storage-settings/check` | Connection test with a small file, saves nothing |
+| DELETE | `/admin/storage-settings/former` | Stop reading older files from a former bucket (`address`); the bucket is left alone |
+| GET | `/admin/private-files/:name` | Download an export: decrypted here, never from the bucket |
 
 The "Đơn in" page (`src/admin/routes/print-orders/`) and the "In áo" widget on an order use the print-board routes.
 
@@ -273,12 +280,53 @@ The storefront saves designs through this service; it is the only place with buc
 | GET | `/store/designs/:designId/:side/json` or `/png` | Read an editor scene or a print file back (no bucket CORS needed) |
 
 - Files live at `designs/{designId}/{side}.{kind}` in S3 or R2 (`src/lib/design-storage`), or in `./static` in development
+- `getDesignStorage()` follows the settings without a restart: at once where they were saved, within 10 seconds on other
+  instances. Settings are the "storage" group of `src/modules/shop-settings`; the rules are in `design-storage/plan.ts`
+- Files are never moved. Every former place stays in `previous` and is read when the bucket in use lacks the file, so
+  read designs with `readDesignFile()`, not straight from the bucket. `fetchDesignFile()` turns the shop's own addresses into a key
+- Product photos take the same bucket through `src/modules/shop-file` (Medusa's File Module), under `uploads/`
+- The bucket is public, so an upload whose `access` is not "public" (exports, import pieces) and every CSV is encrypted
+  first (`src/lib/private-files`, key from SETTINGS_ENCRYPTION_KEY or JWT_SECRET) and kept under `private/` with a random
+  name. The link in the notification is `/admin/private-files/...` on the admin's own address and needs its login.
+  `src/jobs/clear-private-files.ts` removes them after a day, from the places this server has keys for
+- A bucket that fell silent ends a request after 30 seconds without a byte; there is no limit on a whole transfer
+- A bucket saved without passing the test is never remembered as a former place: the server reads from those addresses
 - Admin downloads the print package → brings to print shop. `src/modules/print-order/`: `print-plan.ts` decides method, white
   layer and limits; tshirt-render (`POST /print-files`) makes the files and measures the ink; `work-order*.ts` draws the A4 page
 - Sizes and positions given to the shop are those of the ink. The frame in `placement` is only the area a customer could
   design in: never present it as the print size. Without the renderer the package holds the original file and no size
 - Limits: png 80 MB, jpg 10 MB, json 5 MB
-- Not yet done: rate limiting the upload route, and clearing files of designs that never became an order
+- Not yet done: clearing files of designs that never became an order
+
+## Payments (COD, deposit, bank transfer through SePay)
+
+Set up in Cài đặt > Thanh toán; nothing goes into `.env` (keys are encrypted in `shop-settings`, group `payments`).
+Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, `pp_sepay_full`.
+
+| Method | Route | Action |
+|---|---|---|
+| GET | `/store/payment-options` | Ways to pay that are on |
+| GET | `/store/transfer-payments/:orderId` | What an order still has to transfer; polled by the payment page |
+| GET | `/store/transfer-payments/:orderId/qr` | The QR as a PNG file for the phone's share sheet (fetched from vietqr.app) |
+| POST | `/webhooks/sepay` | SePay reports a transaction (HMAC or API key). Refuses everything while no key is set |
+| GET, POST | `/admin/transfers/settings`, POST `/check`, POST `/sync` | Settings, self test, reconcile now |
+| GET, POST | `/admin/transfers/transactions[/:id]` | Transactions; assign one to an order, set it aside |
+| POST | `/admin/print-board/:orderId/payment` | An admin confirms money received, or given back |
+
+- `src/modules/bank-transfer` is the ledger and the truth: one `transfer_payment` per order, one `bank_transaction` per transfer.
+  Never store a running total: received = max(matched transactions, confirmed by hand, captured in Medusa)
+- Every write to the ledger takes one Postgres advisory lock (`ledger-lock.ts`); that is what stops double counting
+- Medusa's captures follow from the ledger (`src/lib/transfer/settle.ts`), one at a time. A failed one is retried by the 15 minute job
+- `check()` compares the ledger with the live order (total, cancelled, captured) and is, with a confirmation by hand, the only
+  thing that releases an order. Call it through `checkPayment`; the webhook never trusts the stored amount due
+- `orderMoney` rounds the total to whole dong once; derive every amount from it. The deposit percentage a customer saw is
+  `metadata.deposit_percent` on the cart and order
+- An order counts as cancelled when Medusa says so or when all its print jobs are cancelled. It cannot move on, COD included
+- `owed` (to give back) feeds the "Cần trả lại tiền" tab (`?status=to_return`); `unrecorded` is money Medusa has no payment for
+- A print package made before the money is there carries "CHƯA NHẬN TIỀN" on the work order
+- An order is not printed until `released_at` is set. Medusa's "refund" only writes a record: money goes back by hand (`to_return`)
+- `SEPAY_API_URL` points reconciliation at a stand-in for tests
+- `pnpm test:integration:modules` runs the ledger against a real Postgres (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`)
 
 ## Print Setup per Product
 
@@ -293,6 +341,16 @@ Scripts for a database that is already in use; both leave alone what an admin se
 npx medusa exec ./src/scripts/seed.ts                  # only adds products that never existed (deleted ones stay deleted)
 npx medusa exec ./src/scripts/backfill-print-config.ts # adds a print setup and photos where there are none
 ```
+
+## Design Templates
+
+Ready-made designs customers start from, edited on the "Mẫu thiết kế" page (`src/admin/routes/design-templates/`) and kept by the `design-template` module.
+- Either lettering (`lines`) or a picture. Rules for lines, pictures and file keys are in `src/lib/design-templates/`
+- Only the store draws lettering. The admin page shows its `/template-preview` in a frame (`usePreviewFrame.ts`), found through `STORE_CORS`. Never draw it a second time here; without the store the page still saves, without a small picture
+- `TEMPLATE_FONTS` repeats the labels of `DESIGN_FONTS` in tshirt-store: a new font has to be added in both
+- Pictures are served through `/store/design-templates/:id/(picture|thumb)`, never from the bucket, so a canvas can read them without CORS. A key never changes what it shows
+- The first seven come from `src/migration-scripts/seed-design-templates.ts` (once per database; deleted ones stay deleted). Their pictures are in `assets/`, which `pnpm build` copies into the build: a bare `medusa build` leaves them out
+- Orders and saved designs carry their own copy and do not depend on a template
 
 ## Lessons Learned
 

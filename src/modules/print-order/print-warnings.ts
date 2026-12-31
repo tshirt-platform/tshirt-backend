@@ -2,6 +2,8 @@ import type { PrintFilesWarning, PrintMethod } from "@tshirt-platform/shared"
 import { METHOD_LABEL } from "../../lib/print-board/labels"
 
 type OwnCode =
+  | "order_canceled"
+  | "unpaid"
   | "not_processed"
   | "artwork_refused"
   | "no_placement"
@@ -41,6 +43,10 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
   const text = (problem: string, action: string): SpecWarning => ({ code, value, problem, action })
 
   switch (code) {
+    case "order_canceled":
+      return text("ĐƠN ĐÃ HUỶ.", "Không in. Hỏi lại cửa hàng.")
+    case "unpaid":
+      return text("CHƯA NHẬN TIỀN.", "Khách chưa chuyển khoản đủ. Đừng in cho đến khi cửa hàng báo đã nhận tiền.")
     case "empty":
       return text("File thiết kế trống, không có hình nào để in.", "Không in. Báo cửa hàng hỏi lại khách.")
     case "thin_lines":

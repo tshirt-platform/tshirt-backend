@@ -1,9 +1,9 @@
-const MAX_BYTES = 80 * 1024 * 1024
-const TIMEOUT_MS = 30_000
+import { designKeyOf, readDesignFile } from "../../lib/design-storage"
+import { download } from "../../lib/download"
 
 export class DisallowedFileUrlError extends Error {}
 
-/** Origins design files may be downloaded from; set DESIGN_FILE_ORIGINS in production */
+/** Other origins design files may be downloaded from, on top of the storage this shop uses or has used */
 export function allowedFileOrigins(
   raw: string | undefined = process.env.DESIGN_FILE_ORIGINS
 ): string[] {
@@ -11,7 +11,8 @@ export function allowedFileOrigins(
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean)
-  if (configured.length > 0) return configured.map((o) => new URL(o).origin)
+  // One mistyped entry must not keep every package from being made
+  if (configured.length > 0) return configured.filter((o) => URL.canParse(o)).map((o) => new URL(o).origin)
   return process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"]
 }
 
@@ -31,22 +32,23 @@ export function isAllowedFileUrl(url: string, origins: string[]): boolean {
   return origins.includes(parsed.origin)
 }
 
+/**
+ * A design file behind one of the shop's own storage addresses is looked up by its key, never by
+ * the address: that keeps working after the shop moves to another bucket, and opens no other path.
+ */
 export async function fetchDesignFile(
   url: string,
   origins: string[] = allowedFileOrigins()
 ): Promise<Uint8Array> {
+  const key = await designKeyOf(url)
+  if (key) {
+    const bytes = await readDesignFile(key)
+    if (!bytes) throw new Error(`No stored file for ${url}`)
+    return new Uint8Array(bytes)
+  }
+
   if (!isAllowedFileUrl(url, origins)) {
     throw new DisallowedFileUrlError(`File URL is not on an allowed origin: ${url}`)
   }
-
-  // A redirect could leave the allowed origin, so it counts as a failure
-  const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) })
-  if (!res.ok) throw new Error(`Could not download ${url} (${res.status})`)
-
-  const declared = Number(res.headers.get("content-length") ?? 0)
-  if (declared > MAX_BYTES) throw new Error(`File is too large: ${url}`)
-
-  const bytes = new Uint8Array(await res.arrayBuffer())
-  if (bytes.length > MAX_BYTES) throw new Error(`File is too large: ${url}`)
-  return bytes
+  return download(url)
 }

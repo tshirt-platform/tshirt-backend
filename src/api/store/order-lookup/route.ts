@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { clientKey, createRateLimiter } from "../../../lib/rate-limit"
+import { loadPayment } from "../../../lib/transfer/payment"
 import { parseOrderRef, sameEmail, toTrackingView, type JobInput, type OrderInput } from "../../../lib/order-tracking/lookup"
 
 const bodySchema = z.object({
@@ -13,7 +14,7 @@ const limiter = createRateLimiter(10, 10 * 60 * 1000)
 
 const FIELDS = [
   // items.quantity comes back only when the line's detail is requested with it
-  "id", "display_id", "email", "created_at", "currency_code", "shipping_total", "metadata",
+  "id", "display_id", "status", "total", "email", "created_at", "currency_code", "shipping_total", "metadata",
   "items.id", "items.title", "items.quantity", "items.detail.quantity", "items.unit_price", "items.thumbnail", "items.metadata",
   "shipping_address.first_name", "shipping_address.last_name", "shipping_address.phone",
   "shipping_address.address_1", "shipping_address.address_2", "shipping_address.city",
@@ -59,5 +60,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   }
   const jobs = await printOrder.listPrintJobs({ order_id: order.id }, { order: { created_at: "ASC" } })
 
-  res.json({ order: toTrackingView(order, jobs) })
+  const transfer = await loadPayment(req.scope, order.id)
+
+  res.json({ order: toTrackingView(order, jobs, transfer?.state ?? null) })
 }

@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { boardDeps, correctTracking, loadBoardOrder } from "../../../../../lib/print-board/load"
+import { boardDeps, loadBoardOrder } from "../../../../../lib/print-board/load"
+import { correctTracking } from "../../../../../lib/print-board/move"
 import { firstMessage, trackingSchema } from "../../validators"
 
 /** Changes only the tracking number of the order's shipped jobs */

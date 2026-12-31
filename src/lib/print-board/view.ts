@@ -1,7 +1,9 @@
 import { parsePrintConfig, type DesignSide, type PrintJobStatus, type PrintMethod } from "@tshirt-platform/shared"
 import { parsePlacement } from "../../modules/print-order/placement"
 import { orderedMethod } from "../../modules/print-order/print-plan"
-import { deriveStatus, type JobRow } from "./board"
+import type { MoneyOrder } from "../transfer/order-payment"
+import { boardStatus, deriveStatus, type BoardStatus, type JobRow } from "./board"
+import type { BoardPayment } from "./payments"
 
 export interface JobDetail extends JobRow {
   order_item_id?: string | null
@@ -31,11 +33,10 @@ export interface OrderRow {
   shipping_address?: Partial<Record<
     "first_name" | "last_name" | "phone" | "address_1" | "address_2" | "city" | "province", string | null
   >> | null
-  payment_collections?: {
+  payment_collections?: (NonNullable<MoneyOrder["payment_collections"]>[number] & {
     captured_amount?: number | null
     refunded_amount?: number | null
-    payments?: { provider_id?: string | null }[] | null
-  }[] | null
+  })[] | null
 }
 
 export interface BoardJob {
@@ -63,12 +64,14 @@ export interface BoardOrder {
   created_at: string
   /** The Medusa order itself was cancelled, whatever its print jobs say */
   order_canceled: boolean
-  status: PrintJobStatus
+  status: BoardStatus
   customer: { name: string; phone: string; address: string; email: string }
   currency_code: string
   total: number
   /** What the courier still has to collect; null when nothing is left or it is paid another way */
   cod_total: number | null
+  /** Only for an order paid by transfer */
+  payment: BoardPayment | null
   items: BoardItem[]
   jobs: BoardJob[]
 }
@@ -85,13 +88,13 @@ function codTotal(order: OrderRow, total: number): number | null {
   const providers = collections.flatMap((c) => c.payments ?? []).map((p) => p.provider_id)
   if (providers.some((p) => p && p !== "pp_system_default")) return null
   const due = total - collections.reduce((sum, c) => sum + Number(c.captured_amount ?? 0) - Number(c.refunded_amount ?? 0), 0)
-  return due > 0 ? due : null
+  return due > 0 ? Math.round(due) : null
 }
 
 const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null)
 
-export function toBoardOrder(order: OrderRow, jobs: JobDetail[]): BoardOrder {
-  const total = Number(order.total ?? 0)
+export function toBoardOrder(order: OrderRow, jobs: JobDetail[], payment: BoardPayment | null = null): BoardOrder {
+  const total = Math.round(Number(order.total ?? 0))
   const a = order.shipping_address
   const configs = new Map((order.items ?? []).map((i) => [i.id, parsePrintConfig(i.product?.metadata?.print_config)]))
   // City and province hold the same name for Vietnamese addresses
@@ -102,11 +105,12 @@ export function toBoardOrder(order: OrderRow, jobs: JobDetail[]): BoardOrder {
     display_id: order.display_id,
     created_at: new Date(order.created_at).toISOString(),
     order_canceled: order.status === "canceled",
-    status: deriveStatus(jobs),
+    status: boardStatus(deriveStatus(jobs), payment?.waiting === true, order.status === "canceled"),
     customer: { name: customerName(order), phone: a?.phone ?? "", address, email: order.email ?? "" },
     currency_code: order.currency_code,
     total,
-    cod_total: codTotal(order, total),
+    cod_total: payment ? payment.on_delivery || null : codTotal(order, total),
+    payment,
     items: (order.items ?? []).map((i) => {
       const garment = i.metadata?.garment as Record<string, unknown> | null | undefined
       const job = jobs.find((j) => j.order_item_id === i.id)

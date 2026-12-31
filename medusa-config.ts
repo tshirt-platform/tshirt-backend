@@ -24,5 +24,19 @@ module.exports = defineConfig({
   },
   modules: [
     { resolve: "./src/modules/print-order" },
+    { resolve: "./src/modules/shop-settings" },
+    { resolve: "@medusajs/medusa/file", options: { providers: [{ resolve: "./src/modules/shop-file", id: "shop" }] } },
+    { resolve: "./src/modules/design-template" },
+    { resolve: "./src/modules/bank-transfer" },
+    {
+      resolve: "@medusajs/medusa/payment",
+      options: {
+        // One entry per way to pay by transfer: pp_sepay_deposit and pp_sepay_full
+        providers: [
+          { resolve: "./src/modules/sepay", id: "deposit" },
+          { resolve: "./src/modules/sepay", id: "full" },
+        ],
+      },
+    },
   ],
 })

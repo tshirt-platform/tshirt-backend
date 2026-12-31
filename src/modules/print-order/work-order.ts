@@ -45,13 +45,15 @@ export function buildWorkOrderHtml(input: {
   const switched =
     print.method === print.ordered_method ? "" : `<div>Sản phẩm này thường ${METHOD_LABEL[print.ordered_method]}; gói này làm cho ${METHOD_LABEL[print.method]}.</div>`
   const size = print.print_size_mm
+  // Repeated on every page with the heading: this sheet may lie on the press without its first page
+  const stop = spec.warnings.find((w) => w.code === "unpaid" || w.code === "order_canceled")
   const fact = (label: string, html: string, wide = false) => `<div class="fact${wide ? " wide" : ""}"><span>${label}</span><strong>${html}</strong></div>`
 
   return `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Phiếu in ${escapeHtml(spec.order_no)}-${spec.item_no} ${SIDE[print.side].toLowerCase()}</title>
 <style>${WORK_ORDER_CSS}</style></head><body><main>
-<div class="head"><header><h1>Đơn ${escapeHtml(spec.order_no)} · Món ${spec.item_no} · ${SIDE[print.side]}</h1><div>Phiếu in · Mã ${escapeHtml(spec.job_id)}</div></header></div>
+<div class="head"><header><h1>Đơn ${escapeHtml(spec.order_no)} · Món ${spec.item_no} · ${SIDE[print.side]}</h1><div>Phiếu in · Mã ${escapeHtml(spec.job_id)}</div></header>${stop ? `<div class="stop">${escapeHtml(stop.problem.replace(/\.$/, ""))}</div>` : ""}</div>
 <div class="rest"><div class="body">
 <section class="facts">
 ${fact("Sản phẩm", escapeHtml(garment.title ?? "Xem ảnh mẫu"), true)}

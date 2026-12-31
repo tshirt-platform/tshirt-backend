@@ -12,12 +12,13 @@ type Options = {
   config?: PrintConfigMeta | null
   title?: string
   notes?: string
+  hold?: "canceled" | "unpaid"
 }
 
-function page({ job: j = job, report: r = report, method, config = null, title = "Áo", notes }: Options = {}) {
+function page({ job: j = job, report: r = report, method, config = null, title = "Áo", notes, hold }: Options = {}) {
   const plan = planPrint(j, config, method)
   const files = r?.files ?? [{ name: "x-original.png", kind: "original" as const, color_hex: null }]
-  const spec = buildPrintSpec({ orderNo: "1001", itemNo: 1, title, job: j, plan, report: r, files, hasProof: false })
+  const spec = buildPrintSpec({ orderNo: "1001", itemNo: 1, title, job: j, plan, report: r, files, hasProof: false, hold })
   return buildWorkOrderHtml({ spec, proof: null, drawing: drawPlacement(spec, plan, config), notes })
 }
 /** What a person reads: no tags, no style sheet */
@@ -28,6 +29,15 @@ describe("buildWorkOrderHtml", () => {
     const head = /<div class="head">(.*?)<\/header>/s.exec(page())?.[1] ?? ""
     expect(read(head)).toContain("Đơn 1001 · Món 1 · Mặt trước")
     expect(page()).toContain(".head{display:table-header-group")
+  })
+
+  it("says on every sheet that the money is not there, or that the order was cancelled", () => {
+    const head = (html: string) => read(/<div class="head">(.*?)<\/div><\/div>/s.exec(html)?.[0] ?? "")
+    expect(read(page({ hold: "unpaid" }))).toMatch(/CHƯA NHẬN TIỀN[^]*Khách chưa chuyển khoản đủ/)
+    expect(page({ hold: "unpaid" })).toContain('<div class="stop">CHƯA NHẬN TIỀN</div>')
+    expect(page({ hold: "canceled" })).toContain('<div class="stop">ĐƠN ĐÃ HUỶ</div>')
+    expect(head(page())).not.toContain("CHƯA NHẬN TIỀN")
+    expect(page()).not.toContain('class="stop"')
   })
 
   it("gives the size of the ink and how to place it", () => {
