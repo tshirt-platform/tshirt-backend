@@ -15,6 +15,8 @@ const savedSchema = z.object({
       name: z.string(),
       region: z.string(),
       public_url: z.string().nullable(),
+      /** What the connection test found to work */
+      path_style: z.boolean().default(true),
     })
     .nullable(),
   /** False when it was saved although the connection test failed */
@@ -41,6 +43,7 @@ export const savedToS3 = (bucket: SavedBucket, secrets: Record<string, string>):
   region: bucket.region,
   endpoint: bucket.endpoint ?? undefined,
   publicUrl: bucket.public_url ?? undefined,
+  pathStyle: bucket.endpoint !== null && bucket.path_style,
   accessKeyId: secrets.access_key_id,
   secretAccessKey: secrets.secret_access_key,
 })
@@ -54,6 +57,7 @@ export function envBucket(env: NodeJS.ProcessEnv): S3Settings | null {
     accessKeyId: env.AWS_ACCESS_KEY_ID || undefined,
     secretAccessKey: env.AWS_SECRET_ACCESS_KEY || undefined,
     publicUrl: env.S3_PUBLIC_URL || undefined,
+    pathStyle: env.S3_FORCE_PATH_STYLE === "true",
   }
 }
 
@@ -66,6 +70,8 @@ export interface StoragePlan {
   /** The environment's bucket when the admin's is in use: files from before the change are still in it */
   olderBucket: S3Settings | null
   former: FormerPlace[]
+  /** Public addresses of the buckets above that were seen to work: a way in when their keys are refused */
+  working: string[]
   locked: boolean
 }
 
@@ -79,20 +85,25 @@ export function planStorage(setting: StorageSetting | null, env: NodeJS.ProcessE
   if (setting && saved && !locked) {
     // Half an environment is no reason to give up the bucket that works
     const usable = fromEnv && (!fromEnv.endpoint || fromEnv.publicUrl) ? fromEnv : null
-    return { source: "admin", bucket: savedToS3(saved, setting.secrets), olderBucket: usable, former, locked }
+    const bucket = savedToS3(saved, setting.secrets)
+    const working = [...(setting.saved.checked ? [bucket] : []), ...(usable ? [usable] : [])].map(bucketAddress)
+    return { source: "admin", bucket, olderBucket: usable, former, working, locked }
   }
 
   // Without its keys the saved bucket cannot be written to, but its files are still public
-  if (saved) former.push({ kind: "bucket", address: bucketAddress(savedToS3(saved, {})) })
+  if (saved && setting?.saved.checked) former.push({ kind: "bucket", address: bucketAddress(savedToS3(saved, {})) })
   const source = fromEnv ? "environment" : env.NODE_ENV === "production" ? "none" : "local"
-  return { source, bucket: fromEnv, olderBucket: null, former, locked }
+  return { source, bucket: fromEnv, olderBucket: null, former, working: fromEnv ? [bucketAddress(fromEnv)] : [], locked }
 }
 
-/** The places to remember when new files start going somewhere else */
+/**
+ * The places to remember when new files start going somewhere else. The admin's bucket only counts when it was
+ * seen to work: this server reads from the addresses it remembers, and a mistyped one may belong to anybody
+ */
 export function placesBefore(setting: StorageSetting | null, env: NodeJS.ProcessEnv = process.env): FormerPlace[] {
   const plan = planStorage(setting, env)
   const places = [...plan.former]
-  if (plan.bucket) places.push({ kind: "bucket", address: bucketAddress(plan.bucket) })
+  if (plan.bucket && (plan.source !== "admin" || setting?.saved.checked)) places.push({ kind: "bucket", address: bucketAddress(plan.bucket) })
   if (plan.olderBucket) places.push({ kind: "bucket", address: bucketAddress(plan.olderBucket) })
   if (plan.source === "local") places.push({ kind: "disk", address: localAddress(env) })
   return places.filter((p, i) => places.findIndex((q) => q.kind === p.kind && q.address === p.address) === i)

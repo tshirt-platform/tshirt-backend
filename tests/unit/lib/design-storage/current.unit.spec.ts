@@ -1,5 +1,6 @@
 import { container } from "@medusajs/framework"
 import { designKeyOf, forgetDesignStorage, getDesignStorage, readDesignFile } from "../../../../src/lib/design-storage/current"
+import { ShopStorage } from "../../../../src/lib/design-storage/shop-storage"
 
 const service = { describe: jest.fn(), read: jest.fn() }
 const row = (name: string, updated_at: string) => ({
@@ -67,5 +68,19 @@ describe("getDesignStorage", () => {
     const second = await getDesignStorage()
     jest.spyOn(second, "get").mockResolvedValue(Buffer.from("new"))
     expect((await readDesignFile("designs/ece4b0c2-b387/front.png"))?.toString()).toBe("new")
+  })
+
+  it("tries the newest settings when the ones it has are refused, and otherwise reports the refusal", async () => {
+    const key = "designs/ece4b0c2-b387/front.png"
+    const first = await getDesignStorage()
+    jest.spyOn(first, "get").mockRejectedValue(new Error("InvalidAccessKeyId"))
+    now += 2_000
+    await expect(readDesignFile(key)).rejects.toThrow("InvalidAccessKeyId")
+
+    service.describe.mockResolvedValue(row("two", "t2"))
+    const read = jest.spyOn(ShopStorage.prototype, "get").mockResolvedValue(Buffer.from("new"))
+    now += 2_000
+    expect((await readDesignFile(key))?.toString()).toBe("new")
+    expect(read).toHaveBeenCalledTimes(1)
   })
 })

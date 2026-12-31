@@ -6,7 +6,8 @@ import { planStorage, type StoragePlan } from "../../../../src/lib/design-storag
 let plan: StoragePlan
 jest.mock("../../../../src/lib/design-storage/current", () => ({ getDesignStorage: async () => ({ plan }) }))
 
-import ShopFileProvider, { plainName } from "../../../../src/modules/shop-file/service"
+import { plainName } from "../../../../src/modules/shop-file/file-names"
+import ShopFileProvider from "../../../../src/modules/shop-file/service"
 
 const BUCKET = { S3_BUCKET_NAME: "b", S3_PUBLIC_URL: "https://pub.example", AWS_ACCESS_KEY_ID: "k", AWS_SECRET_ACCESS_KEY: "s" }
 const photo = { filename: "ao.png", mimeType: "image/png", content: Buffer.from("png").toString("base64"), access: "public" as const }

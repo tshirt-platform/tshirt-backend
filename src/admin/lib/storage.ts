@@ -31,6 +31,7 @@ export async function loadStorage(): Promise<StorageView> {
 export const testStorage = (input: StorageInput) => send("POST", "/test", input)
 export const saveStorage = (input: StorageInput, force: boolean) => send("PUT", "", { ...input, force })
 export const dropStorage = () => send("DELETE")
+export const forgetPlace = (address: string) => send("DELETE", "/former", { address })
 
 /** What is known already: the saved settings, else the environment's. Keys are never sent here, so they start empty */
 export function firstInput(view: StorageView): StorageInput {

@@ -9,17 +9,20 @@ export class SettingsLockedError extends Error {
   }
 }
 
-/** Without a key of its own the module derives one from JWT_SECRET, which production already requires */
-function encryptionKey(env: NodeJS.ProcessEnv): Buffer {
+/**
+ * `info` names the purpose, so every kind of data has a key of its own. Without SETTINGS_ENCRYPTION_KEY it is
+ * derived from JWT_SECRET, which production already requires
+ */
+export function deriveKey(info: string, env: NodeJS.ProcessEnv = process.env, salt: Uint8Array | string = ""): Buffer {
   const secret = env.SETTINGS_ENCRYPTION_KEY || env.JWT_SECRET
   if (!secret) throw new Error("Set SETTINGS_ENCRYPTION_KEY or JWT_SECRET before keys can be stored")
-  return Buffer.from(hkdfSync("sha256", secret, "", INFO, 32))
+  return Buffer.from(hkdfSync("sha256", secret, salt, info, 32))
 }
 
 /** AES-256-GCM. The setting's name is authenticated too, so a value cannot be moved to another setting */
 export function seal(name: string, secrets: Record<string, string>, env: NodeJS.ProcessEnv = process.env): string {
   const iv = randomBytes(12)
-  const cipher = createCipheriv("aes-256-gcm", encryptionKey(env), iv).setAAD(Buffer.from(name))
+  const cipher = createCipheriv("aes-256-gcm", deriveKey(INFO, env), iv).setAAD(Buffer.from(name))
   const data = Buffer.concat([cipher.update(JSON.stringify(secrets), "utf8"), cipher.final()])
   return [VERSION, iv, cipher.getAuthTag(), data].map((p) => (typeof p === "string" ? p : p.toString("base64url"))).join(".")
 }
@@ -28,7 +31,7 @@ export function open(name: string, sealed: string, env: NodeJS.ProcessEnv = proc
   const [version, iv, tag, data] = sealed.split(".")
   try {
     if (version !== VERSION) throw new Error("Unknown version")
-    const decipher = createDecipheriv("aes-256-gcm", encryptionKey(env), Buffer.from(iv, "base64url"), { authTagLength: 16 })
+    const decipher = createDecipheriv("aes-256-gcm", deriveKey(INFO, env), Buffer.from(iv, "base64url"), { authTagLength: 16 })
       .setAAD(Buffer.from(name))
       .setAuthTag(Buffer.from(tag, "base64url"))
     const text = Buffer.concat([decipher.update(Buffer.from(data, "base64url")), decipher.final()]).toString("utf8")

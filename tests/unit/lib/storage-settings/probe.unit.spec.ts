@@ -1,5 +1,5 @@
-import { PutObjectCommand, type S3Client } from "@aws-sdk/client-s3"
-import { probeStorage } from "../../../../src/lib/storage-settings/probe"
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
+import { probeBucket, probeStorage } from "../../../../src/lib/storage-settings/probe"
 import { explainPublicStatus, explainS3Error } from "../../../../src/lib/storage-settings/problems"
 
 const settings = { bucket: "b", region: "auto", endpoint: "https://s3.example", publicUrl: "https://pub.example", accessKeyId: "k", secretAccessKey: "s" }
@@ -51,6 +51,19 @@ describe("probeStorage", () => {
   it("stops when nothing can be written", async () => {
     send.mockRejectedValue(fail("NoSuchBucket", 404))
     expect(states(await probeStorage(settings, client))).toEqual(["failed", "skipped", "skipped", "skipped"])
+  })
+
+  it.each([true, false])("finds out whether the bucket's name goes behind the host: %s", async (works) => {
+    const styles: boolean[] = []
+    const spy = jest.spyOn(S3Client.prototype, "send").mockImplementation(async function (this: S3Client, command: unknown) {
+      const style = Boolean(this.config.forcePathStyle)
+      styles.push(style)
+      if (style !== works) throw fail("NoSuchBucket", 404)
+      return send(command)
+    } as never)
+    expect(await probeBucket({ ...settings, pathStyle: true })).toMatchObject({ pathStyle: works, result: { ok: true } })
+    expect(styles[0]).toBe(true)
+    spy.mockRestore()
   })
 
   it("cleans up even when the public address is wrong", async () => {

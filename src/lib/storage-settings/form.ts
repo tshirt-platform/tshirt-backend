@@ -93,7 +93,8 @@ export async function readForm(
   if (!form.bucket) errors.bucket = "Hãy nhập tên bucket"
   else if (!BUCKET_NAME.test(form.bucket)) errors.bucket = "Tên bucket chỉ có chữ thường, số, dấu gạch ngang, dài từ 3 đến 63 ký tự"
 
-  const region = form.region || (form.provider === "r2" ? "auto" : "")
+  // R2 has one region only, and its form has no field to correct another one in
+  const region = form.provider === "r2" ? "auto" : form.region
   if (!region && !form.endpoint) errors.region = "Hãy nhập khu vực, ví dụ ap-southeast-1"
   else if (region && !/^[a-z0-9-]{1,40}$/.test(region)) errors.region = "Khu vực chỉ có chữ thường, số và dấu gạch ngang"
 
@@ -107,7 +108,7 @@ export async function readForm(
     if (address && !errors.public_url && (await resolvesToPrivate(new URL(address).hostname))) errors.public_url = inside
   }
   return {
-    bucket: { provider: form.provider, endpoint, name: form.bucket, region: region || "us-east-1", public_url: address },
+    bucket: { provider: form.provider, endpoint, name: form.bucket, region: region || "us-east-1", public_url: address, path_style: endpoint !== null },
     errors,
   }
 }

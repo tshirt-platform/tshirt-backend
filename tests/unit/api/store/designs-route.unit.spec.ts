@@ -140,3 +140,16 @@ describe("GET /store/designs/:designId/:side/:kind", () => {
     expect(res2.status).toHaveBeenCalledWith(404)
   })
 })
+
+describe("reading very many designs", () => {
+  it("lets a busy cart through and stops a scraper", async () => {
+    storage.get.mockResolvedValue(PNG)
+    const status = async () => {
+      const res = makeRes()
+      await GET(makeReq(null, { ip: "203.0.113.9", socket: { remoteAddress: "203.0.113.9" } }) as never, res as never)
+      return res.status.mock.calls[0]?.[0] ?? 200
+    }
+    for (let i = 0; i < 600; i++) expect(await status()).toBe(200)
+    expect(await status()).toBe(429)
+  })
+})

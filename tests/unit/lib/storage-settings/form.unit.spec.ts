@@ -15,8 +15,12 @@ describe("readForm", () => {
     for (const typed of [ID, ` ${ID.toUpperCase()} `, `${endpoint}/ao-in`, `${ID}.r2.cloudflarestorage.com`]) {
       const { bucket, errors } = await read({ endpoint: typed })
       expect(errors).toEqual({})
-      expect(bucket).toEqual({ provider: "r2", endpoint, name: "ao-in", region: "auto", public_url: "https://pub-x.r2.dev" })
+      expect(bucket).toEqual({ provider: "r2", endpoint, name: "ao-in", region: "auto", public_url: "https://pub-x.r2.dev", path_style: true })
     }
+  })
+
+  it("gives R2 its only region, whatever was typed for Amazon before", async () => {
+    expect((await read({ region: "ap-southeast-1" })).bucket.region).toBe("auto")
   })
 
   it("accepts a public address without https:// and with a slash at the end", async () => {

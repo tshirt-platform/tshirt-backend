@@ -1,6 +1,7 @@
 export * from "./keys"
 export * from "./validate"
 export * from "./storage"
+export * from "./s3"
 export * from "./local"
 export * from "./plan"
 export * from "./shop-storage"

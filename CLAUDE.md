@@ -35,6 +35,8 @@ S3_BUCKET_NAME=
 S3_ENDPOINT=
 # Where the bucket is served from (r2.dev URL or custom domain); required with S3_ENDPOINT
 S3_PUBLIC_URL=
+# "true" for servers that want the bucket behind the host (MinIO). The admin's connection test finds this out by itself
+S3_FORCE_PATH_STYLE=
 # Extra origins the print package may download design files from (comma separated). The shop's own storage needs no entry
 DESIGN_FILE_ORIGINS=
 # Used to build file URLs in development
@@ -264,6 +266,8 @@ pending → processing → shipped → delivered
 | PUT | `/admin/print-board/:orderId/tracking` | Correct the tracking number of a shipped order |
 | GET, PUT, DELETE | `/admin/storage-settings` | Where files are stored; PUT tests first (`force` saves anyway), DELETE goes back to the environment |
 | POST | `/admin/storage-settings/test` | Connection test with a small file, saves nothing |
+| DELETE | `/admin/storage-settings/former` | Stop reading older files from a former bucket (`address`); the bucket is left alone |
+| GET | `/admin/private-files/:name` | Download an export: decrypted here, never from the bucket |
 
 The "Đơn in" page (`src/admin/routes/print-orders/`) and the "In áo" widget on an order use the print-board routes.
 
@@ -280,13 +284,19 @@ The storefront saves designs through this service; it is the only place with buc
   instances. Settings are the "storage" group of `src/modules/shop-settings`; the rules are in `design-storage/plan.ts`
 - Files are never moved. Every former place stays in `previous` and is read when the bucket in use lacks the file, so
   read designs with `readDesignFile()`, not straight from the bucket. `fetchDesignFile()` turns the shop's own addresses into a key
-- Product photos and exports take the same bucket through `src/modules/shop-file` (Medusa's File Module), under `uploads/`
+- Product photos take the same bucket through `src/modules/shop-file` (Medusa's File Module), under `uploads/`
+- The bucket is public, so an upload whose `access` is not "public" (exports, import pieces) and every CSV is encrypted
+  first (`src/lib/private-files`, key from SETTINGS_ENCRYPTION_KEY or JWT_SECRET) and kept under `private/` with a random
+  name. The link in the notification is `/admin/private-files/...` on the admin's own address and needs its login.
+  `src/jobs/clear-private-files.ts` removes them after a day, from the places this server has keys for
+- A bucket that fell silent ends a request after 30 seconds without a byte; there is no limit on a whole transfer
+- A bucket saved without passing the test is never remembered as a former place: the server reads from those addresses
 - Admin downloads the print package → brings to print shop. `src/modules/print-order/`: `print-plan.ts` decides method, white
   layer and limits; tshirt-render (`POST /print-files`) makes the files and measures the ink; `work-order*.ts` draws the A4 page
 - Sizes and positions given to the shop are those of the ink. The frame in `placement` is only the area a customer could
   design in: never present it as the print size. Without the renderer the package holds the original file and no size
 - Limits: png 80 MB, jpg 10 MB, json 5 MB
-- Not yet done: rate limiting the upload route, and clearing files of designs that never became an order
+- Not yet done: clearing files of designs that never became an order
 
 ## Print Setup per Product
 

@@ -39,7 +39,7 @@ const StoragePage = () => {
               aria-label="Nhà cung cấp"
               value={input.provider}
               disabled={busy !== null}
-              onValueChange={(provider) => store.change({ provider: provider === "s3" ? "s3" : "r2" })}
+              onValueChange={(provider) => store.change({ provider: provider === "s3" ? "s3" : "r2", region: "" })}
             >
               <RadioGroup.ChoiceBox value="r2" label="Cloudflare R2" description="Nên chọn nếu bạn chưa có kho nào." />
               <RadioGroup.ChoiceBox value="s3" label="Amazon S3 hoặc tương thích S3" description="Khi bạn đã có bucket ở nơi khác." />
@@ -68,7 +68,7 @@ const StoragePage = () => {
         </form>
       </Container>
 
-      <FormerPlaces places={view.former} />
+      <FormerPlaces places={view.former} disabled={busy !== null} onForget={store.forget} />
     </div>
   )
 }

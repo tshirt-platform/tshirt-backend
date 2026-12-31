@@ -1,8 +1,11 @@
+import type { Readable } from "node:stream"
 import { download, DownloadError } from "../download"
-import { isDesignKey } from "./keys"
+import { isDesignKey, type Kind } from "./keys"
 import { LocalDesignStorage, localAddress, localRoot } from "./local"
 import type { StoragePlan } from "./plan"
-import { S3DesignStorage, bucketAddress, trimSlash, type DesignStorage, type S3Settings } from "./storage"
+import { S3DesignStorage } from "./s3"
+import { cleanAddress, type FileStore } from "./storage"
+import { checkDesignFile } from "./validate"
 
 export class StorageNotConfiguredError extends Error {
   constructor(locked: boolean) {
@@ -15,56 +18,68 @@ export class StorageNotConfiguredError extends Error {
 }
 
 const PUBLIC_TIMEOUT_MS = 15_000
+/** Buckets that are closed or gone say 401 or 403. Anything else, such as 429, says nothing about the file */
+const MISSING = [401, 403, 404, 410]
 
-/** Reads a file through the address customers use; needs no keys, so it also works for a bucket used before */
+/** Reads a design through the address customers use, which needs no keys. Someone else may answer there by now */
 async function readPublic(address: string, key: string): Promise<Buffer | null> {
+  let bytes: Buffer
   try {
-    return Buffer.from(await download(`${address}/${key}`, PUBLIC_TIMEOUT_MS))
+    bytes = Buffer.from(await download(`${address}/${key}`, PUBLIC_TIMEOUT_MS))
   } catch (e) {
-    if (e instanceof DownloadError && e.status >= 400 && e.status < 500) return null
+    if (e instanceof DownloadError && MISSING.includes(e.status)) return null
     throw e
   }
+  const problem = checkDesignFile(key.slice(key.lastIndexOf(".") + 1) as Kind, bytes)
+  if (problem) console.warn(`[storage] ${address}/${key} is not used: ${problem}`)
+  return problem ? null : bytes
 }
 
-/** A shop that saved a wrong key can still print its orders: the files are public */
-async function readBucket(storage: DesignStorage, address: string, key: string): Promise<Buffer | null> {
-  try {
-    return await storage.get(key)
-  } catch (e) {
-    const bytes = await readPublic(address, key).catch(() => null)
-    if (bytes) return bytes
-    throw e
+/** The first answer that is not null. A place that fails only matters when no other one has the file */
+async function firstOf<P, T>(places: P[], ask: (place: P) => Promise<T | null>): Promise<T | null> {
+  const failures: unknown[] = []
+  for (const place of places) {
+    try {
+      const answer = await ask(place)
+      if (answer) return answer
+    } catch (e) {
+      failures.push(e)
+    }
   }
+  if (failures.length > 0) throw failures[0]
+  return null
 }
 
 /** Writes to the storage in use and reads from every place the shop has ever stored files in */
-export class ShopStorage implements DesignStorage {
-  private readonly target: DesignStorage | null
-  private readonly readers: ((key: string) => Promise<Buffer | null>)[] = []
-  private readonly addresses: string[] = []
+export class ShopStorage {
+  /** The places this server can manage, the one in use first */
+  readonly stores: FileStore[] = []
+  private readonly target: FileStore | null
+  /** Read without keys: buckets used before, and those in use when their keys are refused */
+  private readonly formerAddresses: string[]
+  private readonly workingAddresses: string[]
+  private readonly addresses: string[]
 
   constructor(readonly plan: StoragePlan) {
-    const disk = new LocalDesignStorage(localRoot(), localAddress().replace(/\/static$/, ""))
-    const current = plan.bucket && this.addBucket(plan.bucket)
-    if (plan.olderBucket) this.addBucket(plan.olderBucket)
+    const disk = new LocalDesignStorage(localRoot(), localAddress())
+    const current = plan.bucket && new S3DesignStorage(plan.bucket)
+    if (current) this.stores.push(current)
+    if (plan.olderBucket) this.stores.push(new S3DesignStorage(plan.olderBucket))
+    this.stores.push(disk)
     this.target = current ?? (plan.source === "local" ? disk : null)
 
-    this.addresses.push(localAddress())
-    this.readers.push((key) => disk.get(key))
-    for (const { kind, address } of plan.former) {
-      if (this.addresses.includes(address)) continue
-      this.addresses.push(address)
-      // Files on disk are read from the disk: this server does not call itself
-      if (kind === "bucket") this.readers.push((key) => readPublic(address, key))
+    const usable = (list: string[]) => {
+      const clean = list.map((address) => {
+        const base = cleanAddress(address)
+        if (!base) console.warn(`[storage] "${address}" is no absolute http(s) address and is ignored`)
+        return base
+      })
+      return [...new Set(clean.filter((a): a is string => a !== null))]
     }
-  }
-
-  private addBucket(settings: S3Settings): DesignStorage {
-    const storage = new S3DesignStorage(settings)
-    const address = bucketAddress(settings)
-    this.addresses.push(address)
-    this.readers.push((key) => readBucket(storage, address, key))
-    return storage
+    // Files on disk are read from the disk: this server does not call itself
+    this.workingAddresses = usable(plan.working)
+    this.formerAddresses = usable(plan.former.filter((p) => p.kind === "bucket").map((p) => p.address))
+    this.addresses = usable([...this.stores.map((s) => s.address), ...plan.former.map((p) => p.address)])
   }
 
   async put(key: string, body: Buffer, contentType: string): Promise<string> {
@@ -72,19 +87,30 @@ export class ShopStorage implements DesignStorage {
     return this.target.put(key, body, contentType)
   }
 
-  /** The first place that has the file. A place that fails only matters when no other one has it */
+  /** A design file, from wherever it is */
   async get(key: string): Promise<Buffer | null> {
-    const failures: unknown[] = []
-    for (const read of this.readers) {
-      try {
-        const bytes = await read(key)
-        if (bytes) return bytes
-      } catch (e) {
-        failures.push(e)
-      }
+    let failure: { error: unknown } | null = null
+    try {
+      const bytes = await firstOf(this.stores, (store) => store.get(key))
+      if (bytes) return bytes
+    } catch (error) {
+      failure = { error }
     }
-    if (failures.length > 0) throw failures[0]
-    return null
+    // A shop that saved a wrong key can still print its orders: designs are public
+    const addresses = failure ? [...this.workingAddresses, ...this.formerAddresses] : this.formerAddresses
+    const bytes = await firstOf([...new Set(addresses)], (address) => readPublic(address, key))
+    if (!bytes && failure) throw failure.error
+    return bytes
+  }
+
+  /** Any file of the shop, from the places this server has keys for */
+  async open(key: string): Promise<Readable | null> {
+    return firstOf(this.stores, (store) => store.open(key))
+  }
+
+  async addressOf(key: string): Promise<string | null> {
+    const store = await firstOf(this.stores, async (s) => ((await s.has(key)) ? s : null))
+    return store && `${store.address}/${key.split("/").map(encodeURIComponent).join("/")}`
   }
 
   /** The key of a design file stored by this shop, now or before; null for any other address */
@@ -97,8 +123,7 @@ export class ShopStorage implements DesignStorage {
     }
     if (parsed.username || parsed.password) return null
     const plain = parsed.origin + parsed.pathname
-    for (const address of this.addresses) {
-      const base = trimSlash(new URL(address).href)
+    for (const base of this.addresses) {
       if (!plain.startsWith(`${base}/`)) continue
       const key = plain.slice(base.length + 1)
       if (isDesignKey(key)) return key

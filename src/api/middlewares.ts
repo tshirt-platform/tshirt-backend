@@ -17,6 +17,7 @@ export default defineMiddlewares({
       middlewares: [adminAuth],
     },
     { matcher: "/admin/storage-settings*", middlewares: [adminAuth] },
+    { matcher: "/admin/private-files*", middlewares: [adminAuth] },
     // Uploads are streamed to the render service, so the body must stay unparsed
     { matcher: "/admin/mockups", method: ["POST"], bodyParser: false },
     // Every outline drawn so far is sent again; at the render service's limits that is about 400 KB

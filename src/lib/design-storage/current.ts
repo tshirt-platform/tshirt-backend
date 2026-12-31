@@ -1,3 +1,4 @@
+import type { Readable } from "node:stream"
 import { container } from "@medusajs/framework"
 import type ShopSettingsService from "../../modules/shop-settings/service"
 import { parseSaved, planStorage, STORAGE_SETTING, type StorageSetting } from "./plan"
@@ -70,13 +71,28 @@ export function forgetDesignStorage(): void {
   loading = null
 }
 
-export async function readDesignFile(key: string): Promise<Buffer | null> {
+/**
+ * Asks again with the newest settings when a file is not found, or when the storage fails: after a change on
+ * another instance the old keys may be refused (Amazon also says 403 for a missing file to a key that may not list)
+ */
+async function askTwice<T>(ask: (storage: ShopStorage) => Promise<T | null>): Promise<T | null> {
   const storage = await getDesignStorage()
-  const bytes = await storage.get(key)
-  if (bytes) return bytes
+  let failure: { error: unknown } | null = null
+  try {
+    const found = await ask(storage)
+    if (found) return found
+  } catch (error) {
+    failure = { error }
+  }
   const newest = await getDesignStorage(MISS_AGE_MS)
-  return newest === storage ? null : newest.get(key)
+  if (newest !== storage) return ask(newest)
+  if (failure) throw failure.error
+  return null
 }
+
+export const readDesignFile = (key: string): Promise<Buffer | null> => askTwice((storage) => storage.get(key))
+
+export const openStoredFile = (key: string): Promise<Readable | null> => askTwice((storage) => storage.open(key))
 
 /** The key behind an address of ours, or null when this shop never stored files there */
 export async function designKeyOf(url: string): Promise<string | null> {

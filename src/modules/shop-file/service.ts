@@ -1,106 +1,106 @@
 import type { Readable, Writable } from "node:stream"
+import { pipeline } from "node:stream/promises"
 import type { FileTypes, Logger } from "@medusajs/framework/types"
 import { AbstractFileProviderService, MedusaError } from "@medusajs/framework/utils"
-import fileLocal from "@medusajs/medusa/file-local"
-import fileS3 from "@medusajs/medusa/file-s3"
-import {
-  bucketAddress, getDesignStorage, localAddress, localRoot, S3_CLIENT_OPTIONS, type S3Settings, type StoragePlan,
-} from "../../lib/design-storage"
+import { getDesignStorage, openStoredFile, type StoragePlan } from "../../lib/design-storage"
+import { encryptStream } from "../../lib/private-files/cipher"
+import { isPrivateKey, newPrivateName, openPrivateFile, privateFileUrl } from "../../lib/private-files/files"
 import { explainS3Error } from "../../lib/storage-settings/problems"
+import { isPrivateUpload, plainName, readableName } from "./file-names"
+import { uploadTarget, type UploadTarget } from "./upload-target"
 
 type UploadStream = { writeStream: Writable; promise: Promise<FileTypes.ProviderFileResultDTO>; url: string; fileKey: string }
 
-const NO_STORAGE = "Chưa có nơi lưu file. Hãy vào Cài đặt > Lưu trữ file để nối kho lưu trữ, rồi tải lại ảnh"
-
-/**
- * "Áo thun đẹp.png" becomes "Ao-thun-dep.png". File names of an upload arrive with their UTF-8 bytes read as
- * Latin-1, which would otherwise end up in every photo's address
- */
-export function plainName(filename: string): string {
-  const bytes = Buffer.from(filename, "latin1")
-  const decoded = bytes.toString("latin1") === filename ? bytes.toString("utf8") : filename
-  const name = decoded.includes("\uFFFD") ? filename : decoded
-  const ascii = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
-  // A name without a single Latin letter still needs something in front of its extension
-  return ascii.replace(/[^A-Za-z0-9._/-]+/g, "-").replace(/^-+(?=[^.])/, "").replace(/(^|\/)-*(?=\.[^/]*$|$)/, "$1file")
+/** The same reading of an upload's text as in Medusa's own providers: base64, else text or bytes by its type */
+function contentOf({ content, mimeType }: FileTypes.ProviderUploadFileDTO): Buffer {
+  const bytes = Buffer.from(content, "base64")
+  if (bytes.toString("base64") === content) return bytes
+  return Buffer.from(content, /^text\/|csv|json|xml/.test(mimeType) ? "utf8" : "latin1")
 }
 
+/** The admin shows this text next to the file that was not saved */
+const refused = (e: unknown) =>
+  e instanceof MedusaError ? e : new MedusaError(MedusaError.Types.NOT_ALLOWED, `Không lưu được file. ${explainS3Error(e).message}`)
+
 /**
- * Product photos and exports go where the shop's settings say, the same bucket as the designs.
- * Medusa's own S3 and local providers do the work; this one picks between them on every call.
+ * Medusa's File Module on the shop's own storage, the same bucket as the designs. The bucket is public, so
+ * whatever is not meant for customers is encrypted before it is stored and only readable through this server.
  */
 export default class ShopFileProvider extends AbstractFileProviderService {
   static identifier = "shop-file"
   private readonly logger: Logger
-  private made: { plan: StoragePlan; provider: FileTypes.IFileProvider } | null = null
+  private made: { plan: StoragePlan; target: UploadTarget } | null = null
 
   constructor({ logger }: { logger: Logger }) {
     super()
     this.logger = logger
   }
 
-  private build(plan: StoragePlan): FileTypes.IFileProvider {
-    if (plan.bucket) return this.s3(plan.bucket)
-    if (plan.source === "none") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, NO_STORAGE)
-    const [Local] = fileLocal.services
-    return new Local({ logger: this.logger }, { upload_dir: localRoot(), private_upload_dir: localRoot(), backend_url: localAddress() })
-  }
-
-  private s3(settings: S3Settings): FileTypes.IFileProvider {
-    const [S3] = fileS3.services
-    return new S3(
-      { logger: this.logger },
-      {
-        file_url: bucketAddress(settings),
-        access_key_id: settings.accessKeyId,
-        secret_access_key: settings.secretAccessKey,
-        authentication_method: settings.accessKeyId ? "access-key" : "s3-iam-role",
-        region: settings.region,
-        bucket: settings.bucket,
-        endpoint: settings.endpoint,
-        prefix: "uploads/",
-        // The bucket as a whole is public; R2 has no access rules per file and Amazon turns them off by default
-        acl: false,
-        additional_client_config: { ...S3_CLIENT_OPTIONS, forcePathStyle: Boolean(settings.endpoint) },
-      }
-    )
-  }
-
-  private async provider(): Promise<FileTypes.IFileProvider> {
+  private async target(): Promise<UploadTarget> {
     const { plan } = await getDesignStorage()
-    if (this.made?.plan !== plan) this.made = { plan, provider: this.build(plan) }
-    return this.made.provider
+    if (this.made?.plan !== plan) this.made = { plan, target: uploadTarget(plan, this.logger) }
+    return this.made.target
   }
 
   async upload(file: FileTypes.ProviderUploadFileDTO): Promise<FileTypes.ProviderFileResultDTO> {
-    const provider = await this.provider()
     try {
-      return await provider.upload({ ...file, filename: plainName(file.filename) })
+      if (!isPrivateUpload(file)) {
+        return await (await this.target()).photos.upload({ ...file, filename: plainName(file.filename) })
+      }
+      const { writeStream, promise } = await this.sealedStream(file)
+      writeStream.end(contentOf(file))
+      return await promise
     } catch (e) {
-      if (e instanceof MedusaError) throw e
-      // The admin shows this text next to the photo that was not saved
-      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Không lưu được file. ${explainS3Error(e).message}`)
+      throw refused(e)
     }
   }
 
-  async delete(file: FileTypes.ProviderDeleteFileDTO | FileTypes.ProviderDeleteFileDTO[]): Promise<void> {
-    await (await this.provider()).delete(file)
-  }
-
   async getUploadStream(file: FileTypes.ProviderUploadStreamDTO): Promise<UploadStream> {
-    return (await this.provider()).getUploadStream({ ...file, filename: plainName(file.filename) })
+    if (isPrivateUpload(file)) return this.sealedStream(file)
+    return (await this.target()).photos.getUploadStream({ ...file, filename: plainName(file.filename) })
   }
 
-  async getDownloadStream(file: FileTypes.ProviderGetFileDTO): Promise<Readable> {
-    return (await this.provider()).getDownloadStream(file)
+  private async sealedStream(file: FileTypes.ProviderUploadStreamDTO): Promise<UploadStream> {
+    const { id, filename } = newPrivateName()
+    const inner = await (await this.target()).sealed.getUploadStream({
+      filename, mimeType: "application/octet-stream", access: "public",
+    })
+    const writeStream = encryptStream(id, { filename: readableName(file.filename).slice(0, 300), mimeType: file.mimeType })
+    // When the bucket refuses, the writer is told; otherwise it would wait for room that never comes
+    inner.promise.catch((e: Error) => writeStream.destroy(e))
+    const url = privateFileUrl(inner.fileKey)
+    const promise = Promise.all([inner.promise, pipeline(writeStream, inner.writeStream)]).then(() => ({ key: inner.fileKey, url }))
+    // Whoever writes may give up before looking at the result
+    promise.catch(() => undefined)
+    return { writeStream, promise, url, fileKey: inner.fileKey }
+  }
+
+  async delete(input: FileTypes.ProviderDeleteFileDTO | FileTypes.ProviderDeleteFileDTO[]): Promise<void> {
+    const { stores } = await getDesignStorage()
+    // The file may be from before the shop changed its storage; removing what is not there does nothing
+    for (const { fileKey } of Array.isArray(input) ? input : [input]) {
+      for (const store of stores) {
+        await store.remove(fileKey).catch((e: Error) => this.logger.error(`${fileKey} was not removed from ${store.address}`, e))
+      }
+    }
+  }
+
+  async getDownloadStream({ fileKey }: FileTypes.ProviderGetFileDTO): Promise<Readable> {
+    const stream = isPrivateKey(fileKey) ? (await openPrivateFile(fileKey))?.content : await openStoredFile(fileKey)
+    if (!stream) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Không tìm thấy file này. Có thể file đã hết hạn")
+    return stream
   }
 
   async getAsBuffer(file: FileTypes.ProviderGetFileDTO): Promise<Buffer> {
-    return (await this.provider()).getAsBuffer(file)
+    return Buffer.concat(await (await this.getDownloadStream(file)).toArray())
   }
 
-  async getPresignedDownloadUrl(file: FileTypes.ProviderGetFileDTO): Promise<string> {
-    return (await this.provider()).getPresignedDownloadUrl(file)
+  /** Not signed: a photo is public anyway, and a private file asks for the admin's login */
+  async getPresignedDownloadUrl({ fileKey }: FileTypes.ProviderGetFileDTO): Promise<string> {
+    if (isPrivateKey(fileKey)) return privateFileUrl(fileKey)
+    const url = await (await getDesignStorage()).addressOf(fileKey)
+    if (!url) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Không tìm thấy file này")
+    return url
   }
 
   /** Sends the browser through this server, like the local provider: straight to the bucket would need CORS rules on it */

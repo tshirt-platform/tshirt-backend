@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react"
 import { toast } from "@medusajs/ui"
 import {
-  dropStorage, firstInput, loadStorage, saveStorage, testStorage,
+  dropStorage, firstInput, forgetPlace, loadStorage, saveStorage, testStorage,
   type Answer, type FieldErrors, type ProbeResult, type StorageInput, type StorageView,
 } from "../../lib/storage"
 
-export type Busy = "test" | "save" | "force" | "drop" | null
+export type Busy = "test" | "save" | "force" | "drop" | "forget" | null
 
 export function useStorage() {
   const [view, setView] = useState<StorageView | null>(null)
@@ -72,8 +72,13 @@ export function useStorage() {
     if (answer?.storage) toast.success("Đã bỏ cài đặt trong trang này")
   }
 
+  async function forget(address: string) {
+    const answer = await run("forget", () => forgetPlace(address))
+    if (answer?.storage) toast.success("Đã bỏ nơi lưu này")
+  }
+
   return {
-    view, loadError, input, errors, test, refused, busy, load, change, save, drop,
+    view, loadError, input, errors, test, refused, busy, load, change, save, drop, forget,
     check: () => input && run("test", () => testStorage(input)),
   }
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
-import { bucketAddress, S3_CLIENT_OPTIONS, type S3Settings } from "../design-storage"
+import { bucketAddress, s3ClientOptions, type S3Settings } from "../design-storage"
 import { explainPublicStatus, explainS3Error, PUBLIC_UNREACHABLE, WRONG_CONTENT, type Problem } from "./problems"
 
 const TIMEOUT_MS = 10_000
@@ -12,15 +12,13 @@ export interface ProbeResult {
   problem: Problem | null
 }
 
-function clientFor(settings: S3Settings): S3Client {
+function clientFor(settings: S3Settings, idleMs: number): S3Client {
   return new S3Client({
-    ...S3_CLIENT_OPTIONS,
+    ...s3ClientOptions(settings, idleMs),
     region: settings.region,
     endpoint: settings.endpoint,
-    forcePathStyle: Boolean(settings.endpoint),
     // Someone is waiting for the answer
     maxAttempts: 1,
-    requestHandler: { connectionTimeout: 5_000, requestTimeout: TIMEOUT_MS },
     credentials: { accessKeyId: settings.accessKeyId ?? "", secretAccessKey: settings.secretAccessKey ?? "" },
   })
 }
@@ -46,8 +44,32 @@ async function checkPublic(url: string, expected: string): Promise<Problem | nul
   return said === expected ? null : WRONG_CONTENT
 }
 
+/**
+ * Most S3 clones want the bucket's name behind the host, some only in front of it. Tries both where there
+ * is a choice, and says which one worked
+ */
+export async function probeBucket(settings: S3Settings, idleMs = TIMEOUT_MS): Promise<{ result: ProbeResult; pathStyle: boolean }> {
+  const first = await probeStorage(settings, clientFor(settings, idleMs), 2 * idleMs)
+  const refused = first.steps[0].state === "failed" && first.problem?.field !== "endpoint"
+  if (!settings.endpoint || !refused) return { result: first, pathStyle: settings.pathStyle ?? false }
+
+  const other = { ...settings, pathStyle: !settings.pathStyle }
+  const second = await probeStorage(other, clientFor(other, idleMs), 2 * idleMs)
+  const better = second.steps[0].state === "ok"
+  return better ? { result: second, pathStyle: other.pathStyle } : { result: first, pathStyle: settings.pathStyle ?? false }
+}
+
+/** An answer that begins and then stalls is not noticed by the SDK. A few bytes have no reason to take this long */
+async function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error("No answer in time"), { name: "TimeoutError" })), ms)
+  })
+  return Promise.race([work, late]).finally(() => clearTimeout(timer))
+}
+
 /** Does with a small file what the shop will do with every design: store it, read it, show it to a customer, remove it */
-export async function probeStorage(settings: S3Settings, client: S3Client = clientFor(settings)): Promise<ProbeResult> {
+export async function probeStorage(settings: S3Settings, client: S3Client, limitMs = 2 * TIMEOUT_MS): Promise<ProbeResult> {
   const Bucket = settings.bucket
   const Key = `connection-test/${randomUUID()}.txt`
   const content = `Kiem tra ket noi ${randomUUID()}`
@@ -55,7 +77,7 @@ export async function probeStorage(settings: S3Settings, client: S3Client = clie
   let problem: Problem | null = null
 
   async function attempt(step: ProbeStep, run: () => Promise<Problem | null>): Promise<void> {
-    const found = await run().catch((e: unknown) => explainS3Error(e))
+    const found = await within(limitMs, run()).catch((e: unknown) => explainS3Error(e))
     states[step] = found ? "failed" : "ok"
     problem ??= found
   }

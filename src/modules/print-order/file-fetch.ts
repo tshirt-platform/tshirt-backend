@@ -11,7 +11,8 @@ export function allowedFileOrigins(
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean)
-  if (configured.length > 0) return configured.map((o) => new URL(o).origin)
+  // One mistyped entry must not keep every package from being made
+  if (configured.length > 0) return configured.filter((o) => URL.canParse(o)).map((o) => new URL(o).origin)
   return process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"]
 }
 

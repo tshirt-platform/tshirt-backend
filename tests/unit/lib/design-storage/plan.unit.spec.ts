@@ -6,7 +6,7 @@ const KEY = "designs/ece4b0c2-b387/front.png"
 const ENV = { NODE_ENV: "production", S3_BUCKET_NAME: "env-bucket", S3_ENDPOINT: "https://e.example", S3_PUBLIC_URL: "https://env.example/", AWS_ACCESS_KEY_ID: "k", AWS_SECRET_ACCESS_KEY: "s" }
 const setting = (over: Partial<StorageSetting> = {}): StorageSetting => ({
   saved: {
-    bucket: { provider: "r2", endpoint: "https://a.example", name: "admin-bucket", region: "auto", public_url: "https://files.example" },
+    bucket: { provider: "r2", endpoint: "https://a.example", name: "admin-bucket", region: "auto", public_url: "https://files.example", path_style: true },
     checked: true,
     previous: [{ kind: "bucket", address: "https://old.example/b" }],
   },
@@ -39,11 +39,29 @@ describe("planStorage", () => {
     expect(planStorage(setting(), { ...ENV, S3_PUBLIC_URL: "" }).olderBucket).toBeNull()
   })
 
+  it("keeps the addressing that worked, and the one an environment had before", () => {
+    const saved = setting().saved
+    const virtual = { ...saved, bucket: saved.bucket && { ...saved.bucket, path_style: false } }
+    expect(planStorage(setting(), ENV).bucket?.pathStyle).toBe(true)
+    expect(planStorage(setting({ saved: virtual }), ENV).bucket?.pathStyle).toBe(false)
+    expect(planStorage(null, ENV).bucket?.pathStyle).toBe(false)
+    expect(planStorage(null, { ...ENV, S3_FORCE_PATH_STYLE: "true" }).bucket?.pathStyle).toBe(true)
+  })
+
+  it("does not remember a bucket that was never seen to work", () => {
+    const unchecked = setting({ saved: { ...setting().saved, checked: false } })
+    expect(placesBefore(unchecked, ENV).map((p) => p.address)).toEqual(["https://old.example/b", "https://env.example"])
+    const lost = { ...unchecked, locked: true, secrets: {} }
+    expect(planStorage(lost, ENV).former).toEqual([{ kind: "bucket", address: "https://old.example/b" }])
+  })
+
   it("remembers every place files were stored in, once", () => {
     expect(placesBefore(setting(), ENV).map((p) => p.address)).toEqual(["https://old.example/b", "https://files.example", "https://env.example"])
     expect(placesBefore(null, { NODE_ENV: "development" })).toEqual([{ kind: "disk", address: "http://localhost:9000/static" }])
   })
 })
+
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)])
 
 describe("ShopStorage", () => {
   const s3 = jest.fn()
@@ -63,9 +81,9 @@ describe("ShopStorage", () => {
   })
 
   it("reads from a bucket used before through its public address", async () => {
-    fetchMock.mockResolvedValue(new Response("old"))
+    fetchMock.mockResolvedValue(new Response(PNG))
     const bytes = await new ShopStorage(planStorage(setting(), { NODE_ENV: "production" })).get(KEY)
-    expect(bytes?.toString()).toBe("old")
+    expect(bytes).toEqual(PNG)
     expect(fetchMock).toHaveBeenCalledWith(`https://old.example/b/${KEY}`, expect.objectContaining({ redirect: "manual" }))
   })
 
@@ -76,10 +94,35 @@ describe("ShopStorage", () => {
   it("reads publicly when the saved keys are wrong, and reports the refusal when that fails too", async () => {
     s3.mockRejectedValue(new Error("SignatureDoesNotMatch"))
     const storage = new ShopStorage(planStorage(setting(), { NODE_ENV: "production" }))
-    fetchMock.mockImplementation(async (url) => new Response("p", { status: String(url).startsWith("https://files.example/") ? 200 : 404 }))
-    expect((await storage.get(KEY))?.toString()).toBe("p")
+    fetchMock.mockImplementation(async (url) => new Response(PNG, { status: String(url).startsWith("https://files.example/") ? 200 : 404 }))
+    expect(await storage.get(KEY)).toEqual(PNG)
     fetchMock.mockImplementation(async () => new Response("", { status: 404 }))
     await expect(storage.get(KEY)).rejects.toThrow("SignatureDoesNotMatch")
+  })
+
+  it.each([429, 408, 500, 302])("does not take an answer of %s for a missing file", async (status) => {
+    fetchMock.mockImplementation(async () => new Response("", { status }))
+    await expect(new ShopStorage(planStorage(setting(), { NODE_ENV: "production" })).get(KEY)).rejects.toThrow()
+  })
+
+  it("uses nothing from a former address that is not a design, and never asks an unchecked one", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => undefined)
+    fetchMock.mockImplementation(async () => new Response("<html>for sale</html>"))
+    expect(await new ShopStorage(planStorage(setting(), { NODE_ENV: "production" })).get(KEY)).toBeNull()
+
+    fetchMock.mockClear()
+    s3.mockRejectedValue(new Error("denied"))
+    const unchecked = setting({ saved: { ...setting().saved, checked: false, previous: [] } })
+    await expect(new ShopStorage(planStorage(unchecked, { NODE_ENV: "production" })).get(KEY)).rejects.toThrow("denied")
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("skips an address that is none, and says so", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined)
+    const storage = new ShopStorage(planStorage(setting(), { ...ENV, S3_PUBLIC_URL: "pub-x.r2.dev" }))
+    expect(storage.keyOf(`https://files.example/${KEY}`)).toBe(KEY)
+    expect(storage.keyOf(`https://elsewhere.example/${KEY}`)).toBeNull()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("pub-x.r2.dev"))
   })
 
   it("knows its own addresses and only design files behind them", () => {

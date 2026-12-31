@@ -1,7 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { envBucket } from "../../../lib/design-storage"
 import { storageFormSchema } from "../../../lib/storage-settings/form"
-import { dropStorage, saveStorage, viewStorage } from "../../../lib/storage-settings/settings"
+import { dropStorage, saveStorage, STALE_MESSAGE, viewStorage } from "../../../lib/storage-settings/settings"
 import type ShopSettingsService from "../../../modules/shop-settings/service"
 
 const service = (req: MedusaRequest) => req.scope.resolve<ShopSettingsService>("shopSettings")
@@ -26,6 +26,10 @@ export async function PUT(req: MedusaRequest, res: MedusaResponse): Promise<void
     res.status(409).json({ message: "Chưa lưu vì kiểm tra kết nối không thành công", test: outcome.test })
     return
   }
+  if (outcome.kind === "stale") {
+    res.status(409).json({ message: STALE_MESSAGE })
+    return
+  }
   res.json({ storage: await viewStorage(service(req)), test: outcome.test })
 }
 
@@ -35,6 +39,9 @@ export async function DELETE(req: MedusaRequest, res: MedusaResponse): Promise<v
     res.status(409).json({ message: "Máy chủ không có sẵn kho lưu trữ nào, nên bỏ cài đặt này thì khách không lưu được thiết kế" })
     return
   }
-  await dropStorage(service(req))
+  if ((await dropStorage(service(req))) === "stale") {
+    res.status(409).json({ message: STALE_MESSAGE })
+    return
+  }
   res.json({ storage: await viewStorage(service(req)) })
 }
