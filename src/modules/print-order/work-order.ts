@@ -43,7 +43,7 @@ export function buildWorkOrderHtml(input: {
   const code = garment.supplier_color_code ? `<small>Mã màu ${escapeHtml(garment.supplier_color_code)}</small>` : ""
   const mirror = mirrorText(print, PRINT_METHODS[print.method].mirrored)
   const switched =
-    print.method === print.ordered_method ? "" : `<div>Khách đặt ${METHOD_LABEL[print.ordered_method]}; cửa hàng đã đổi sang ${METHOD_LABEL[print.method]}.</div>`
+    print.method === print.ordered_method ? "" : `<div>Sản phẩm này thường ${METHOD_LABEL[print.ordered_method]}; gói này làm cho ${METHOD_LABEL[print.method]}.</div>`
   const size = print.print_size_mm
   const fact = (label: string, html: string, wide = false) => `<div class="fact${wide ? " wide" : ""}"><span>${label}</span><strong>${html}</strong></div>`
 

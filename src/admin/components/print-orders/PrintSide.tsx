@@ -53,7 +53,7 @@ export function PrintSide({ job, orderStatus }: { job: BoardJob; orderStatus: Pr
         </Select.Content>
       </Select>
       {method !== job.method && (
-        <Text size="xsmall" className="text-ui-fg-subtle text-center">Khách đặt {METHOD_LABEL[job.method]}</Text>
+        <Text size="xsmall" className="text-ui-fg-subtle text-center">Sản phẩm này {METHOD_LABEL[job.method]}</Text>
       )}
       <Button size="small" variant="secondary" className="w-full" isLoading={loading} onClick={download}>
         Tải file in
