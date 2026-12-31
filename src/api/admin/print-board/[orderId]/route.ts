@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { boardDeps, loadBoardOrder, moveOrder } from "../../../../lib/print-board/load"
+import { boardDeps, loadBoardOrder } from "../../../../lib/print-board/load"
+import { moveOrder } from "../../../../lib/print-board/move"
 import { firstMessage, moveOrderSchema } from "../validators"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {

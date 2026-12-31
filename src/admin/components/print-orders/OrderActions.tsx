@@ -10,11 +10,14 @@ type Props = {
   onChanged: () => void | Promise<void>
 }
 
+const AFTER_CANCEL = " Khách sẽ thấy đơn đã huỷ và không chuyển khoản được nữa. Tiền đã nhận nằm ở mục “Cần trả lại tiền”."
+
 export function OrderActions({ order, onChanged }: Props) {
   const confirm = usePrompt()
   const [busy, setBusy] = useState<PrintJobStatus | null>(null)
   const [shipping, setShipping] = useState(false)
-  const next = NEXT_STEP[order.status]
+  // While the money is on its way the order has another button, next to its amounts
+  const next = order.order_canceled || order.status === "waiting_payment" ? undefined : NEXT_STEP[order.status]
   const cancellable = canCancel(order.jobs)
 
   async function move(to: PrintJobStatus, done: string, tracking?: string) {
@@ -37,7 +40,7 @@ export function OrderActions({ order, onChanged }: Props) {
   async function cancel() {
     const agreed = await confirm({
       title: `Huỷ in đơn #${order.display_id}?`,
-      description: "Mọi bản in của đơn sẽ bị huỷ và không khôi phục được. Đơn hàng trong Medusa vẫn giữ nguyên, cần huỷ riêng.",
+      description: `Mọi bản in của đơn sẽ bị huỷ và không khôi phục được.${order.payment ? AFTER_CANCEL : ""}${order.order_canceled ? "" : " Đơn hàng trong Medusa vẫn giữ nguyên, cần huỷ riêng."}`,
       confirmText: "Huỷ in",
       cancelText: "Không huỷ",
     })

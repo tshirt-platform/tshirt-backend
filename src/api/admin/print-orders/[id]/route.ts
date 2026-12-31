@@ -1,4 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { boardDeps } from "../../../../lib/print-board/load"
+import { HOLD_MESSAGE, holdOf } from "../../../../lib/print-board/move"
 import { updatePrintJobSchema } from "../validators"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
@@ -29,6 +31,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const { status, tracking_number, notes } = parsed.data
 
   try {
+    const { order_id } = await printOrderService.retrievePrintJob(id)
+    const hold = status === "cancelled" ? null : await holdOf(boardDeps(req.scope), order_id)
+    if (hold) {
+      res.status(400).json({ message: HOLD_MESSAGE[hold] })
+      return
+    }
     await printOrderService.updateStatus(id, status, notes)
 
     if (tracking_number !== undefined) {

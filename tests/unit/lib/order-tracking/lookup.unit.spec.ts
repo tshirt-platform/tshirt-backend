@@ -71,6 +71,18 @@ describe("toTrackingView", () => {
     expect(v).toMatchObject({ subtotal: 498000, shipping_total: 35000, total: 533000 })
   })
 
+  it("takes the order's own total and shows the difference with the lines", () => {
+    expect(toTrackingView({ ...order, total: 500000.4 }, jobs)).toMatchObject({ canceled: false, adjustment: -33000, total: 500000 })
+  })
+
+  it("says a cancelled order is cancelled, also when only its prints were", () => {
+    const byOrder = toTrackingView({ ...order, status: "canceled", total: 0 }, [{ ...jobs[0], status: "pending" }, { ...jobs[0], id: "pj_2", status: "shipped" }])
+    expect(byOrder).toMatchObject({ canceled: true, total: 533000, adjustment: 0 })
+    expect(byOrder.jobs.map((j) => j.status)).toEqual(["cancelled", "shipped"])
+    expect(toTrackingView(order, [{ ...jobs[0], status: "cancelled" }]).canceled).toBe(true)
+    expect(toTrackingView(order, []).canceled).toBe(false)
+  })
+
   it("shows the customer's designs by preview, falling back to the print image, and skips unknown sides", () => {
     const v = toTrackingView(order, jobs)
     expect(v.items[0].designs).toEqual([
@@ -97,7 +109,7 @@ describe("toTrackingView", () => {
 
   it("describes payment, address, note and jobs", () => {
     const v = toTrackingView(order, jobs)
-    expect(v.payment).toEqual({ method: "cod", status: "authorized" })
+    expect(v.payment).toEqual({ method: "cod", status: "authorized", transfer: null })
     expect(v.shipping_address).toEqual({ name: "Nguyễn Văn A", phone: "0912345678", line: "12 Phố Huế", ward: "Phường Ba Đình", province: "Hà Nội" })
     expect(v.note).toBe("Giao buổi sáng")
     expect(v.jobs).toEqual([{ id: "pj_1", order_item_id: "li_1", side: "front", status: "processing", tracking_number: null }])

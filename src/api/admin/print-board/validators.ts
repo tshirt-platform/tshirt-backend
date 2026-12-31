@@ -5,7 +5,7 @@ const status = z.enum(PRINT_JOB_STATUSES, { errorMap: () => ({ message: "Trạng
 const pageError = { message: "Số trang không hợp lệ." }
 
 export const boardQuerySchema = z.object({
-  status: status.optional(),
+  status: z.enum(["waiting_payment", "to_return", ...PRINT_JOB_STATUSES], { errorMap: () => ({ message: "Trạng thái không hợp lệ." }) }).optional(),
   q: z.string({ invalid_type_error: "Từ khoá không hợp lệ." }).trim().max(100, "Từ khoá dài tối đa 100 ký tự.").optional(),
   offset: z.coerce.number(pageError).int(pageError).min(0, pageError).default(0),
   limit: z.coerce.number(pageError).int(pageError).min(1, pageError).max(100, pageError).default(20),
@@ -26,3 +26,15 @@ export const moveOrderSchema = z.object({
 export const trackingSchema = z.object({ tracking_number: trackingNumber })
 
 export const firstMessage = (error: z.ZodError): string => error.issues[0]?.message ?? "Dữ liệu không hợp lệ."
+
+const moneyError = { message: "Số tiền không hợp lệ." }
+const money = z.number({ required_error: "Thiếu số tiền.", invalid_type_error: moneyError.message }).int(moneyError).min(1, moneyError)
+const why = z
+  .string({ required_error: "Ghi rõ đã kiểm tra tiền ở đâu.", invalid_type_error: "Ghi chú không hợp lệ." })
+  .trim().min(3, "Ghi rõ đã kiểm tra tiền ở đâu.").max(500, "Ghi chú dài tối đa 500 ký tự.")
+
+export const paymentSchema = z.discriminatedUnion("action", [
+  /** `total`: everything received for the order so far */
+  z.object({ action: z.literal("received"), total: money, note: why }),
+  z.object({ action: z.literal("returned"), amount: money, note: why }),
+], { errorMap: (issue, ctx) => ({ message: issue.code === "invalid_union_discriminator" ? "Thao tác không hợp lệ." : ctx.defaultError }) })

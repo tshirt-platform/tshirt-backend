@@ -3,6 +3,7 @@ import { Badge, Container, Text } from "@medusajs/ui"
 import { formatDate, formatMoney, type BoardOrder } from "../../lib/print-board"
 import { OrderActions } from "./OrderActions"
 import { OrderPrints } from "./OrderPrints"
+import { PaymentLines } from "./PaymentLines"
 import { PrintStatus } from "./PrintStatus"
 
 export function OrderCard({ order, onChanged }: { order: BoardOrder; onChanged: () => void | Promise<void> }) {
@@ -30,11 +31,17 @@ export function OrderCard({ order, onChanged }: { order: BoardOrder; onChanged: 
           )}
           <Text size="small" className="text-ui-fg-subtle">{customer.address || "Chưa có địa chỉ"}</Text>
           {customer.email && <Text size="small" className="text-ui-fg-subtle break-all">{customer.email}</Text>}
-          <Text size="small" className="mt-2">
-            <span className="text-ui-fg-subtle">{order.cod_total === null ? "Tổng đơn: " : "Thu hộ (COD): "}</span>
-            <span className="font-medium">{formatMoney(order.cod_total ?? order.total, order.currency_code)}</span>
-          </Text>
-          {order.cod_total === null && <Text size="small" className="text-ui-fg-subtle">Không cần thu tiền khi giao</Text>}
+          {/* Medusa brings the total of a cancelled order down to zero, which would only confuse here */}
+          {(!order.order_canceled || order.total > 0) && (
+            <Text size="small" className="mt-2">
+              <span className="text-ui-fg-subtle">{order.cod_total === null ? "Tổng đơn: " : "Thu hộ (COD): "}</span>
+              <span className="font-medium">{formatMoney(order.cod_total ?? order.total, order.currency_code)}</span>
+            </Text>
+          )}
+          {order.cod_total === null && order.status !== "cancelled" && (
+            <Text size="small" className="text-ui-fg-subtle">Không cần thu tiền khi giao</Text>
+          )}
+          <PaymentLines order={order} onChanged={onChanged} />
         </div>
       </div>
     </Container>

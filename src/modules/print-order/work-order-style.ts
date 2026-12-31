@@ -12,6 +12,7 @@ main{width:189mm;max-width:100%;margin:0 auto;display:table;table-layout:fixed}
 .body{min-height:262mm;display:flex;flex-direction:column;gap:3mm}
 h1{font-size:22px;margin:0}h2{font-size:14px;margin:0 0 1mm}
 header{display:flex;justify-content:space-between;align-items:baseline;gap:4mm;border-bottom:2px solid #111;padding-bottom:2mm;margin-bottom:3mm}
+.stop{background:#a8003f;color:#fff;font-size:24px;font-weight:700;text-align:center;padding:2mm;margin-bottom:3mm}
 .facts{display:grid;grid-template-columns:1.9fr 1.5fr 1.1fr .9fr 1.2fr;border:1px solid #999}
 .fact{padding:1.5mm 3mm;border-left:1px solid #999;overflow-wrap:anywhere}.fact:first-child{border-left:0}
 .fact span{display:block;color:#555;font-size:12px}.fact strong{font-size:19px;line-height:1.2}

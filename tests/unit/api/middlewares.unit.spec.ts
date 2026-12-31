@@ -8,8 +8,8 @@ describe("api middlewares", () => {
     for (const r of routes) expect(typeof r.matcher).toBe("string")
   })
 
-  it("requires an admin session for print orders, mockups and design templates", () => {
-    for (const path of ["/admin/print-orders*", "/admin/print-board*", "/admin/mockups*", "/admin/design-templates*", "/admin/storage-settings*", "/admin/private-files*"]) {
+  it("requires an admin session for print orders, mockups, design templates, storage and transfers", () => {
+    for (const path of ["/admin/print-orders*", "/admin/print-board*", "/admin/mockups*", "/admin/design-templates*", "/admin/storage-settings*", "/admin/private-files*", "/admin/transfers*"]) {
       const route = routes.find((r) => r.matcher === path)
       expect(route?.middlewares).toHaveLength(1)
     }
@@ -20,6 +20,7 @@ describe("api middlewares", () => {
     expect(raw.sort()).toEqual([
       "POST:/admin/design-templates/files",
       "POST:/admin/mockups",
+      "POST:/webhooks/sepay",
       "PUT:/store/designs/:designId/:side/:kind",
     ])
   })

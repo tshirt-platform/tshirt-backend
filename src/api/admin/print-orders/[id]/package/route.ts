@@ -4,6 +4,8 @@ import { itemNumber } from "../../../../../modules/print-order/file-names"
 import { loadOrderContext } from "../../../../../modules/print-order/order-context"
 import { buildPrintPackage } from "../../../../../modules/print-order/print-package"
 import { requestPrintFiles } from "../../../../../modules/print-order/render-files"
+import { boardDeps } from "../../../../../lib/print-board/load"
+import { holdOf } from "../../../../../lib/print-board/move"
 import { packageQuerySchema } from "../../validators"
 
 // Download everything a print shop needs for one printed side as a single zip.
@@ -26,15 +28,17 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
 
   try {
-    const [siblings, context] = await Promise.all([
+    const [siblings, context, hold] = await Promise.all([
       printOrderService.getByOrderId(job.order_id),
       loadOrderContext(req.scope.resolve("query"), job),
+      holdOf(boardDeps(req.scope), job.order_id),
     ])
     const pkg = await buildPrintPackage({
       context,
       itemNo: itemNumber(siblings, job),
       job,
       method: query.data.method,
+      hold,
       fetchFile: (url) => fetchDesignFile(url),
       renderFiles: requestPrintFiles,
       logger: req.scope.resolve("logger"),

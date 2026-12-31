@@ -1,4 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto"
+import type { PaymentState } from "../transfer/payment"
+import { methodOfProvider } from "../transfer/plans"
 
 export type OrderRef = { id: string } | { displayId: number }
 
@@ -18,6 +20,8 @@ export function sameEmail(a: string | null | undefined, b: string | null | undef
   return timingSafeEqual(digest(a), digest(b))
 }
 
+const SENT = ["shipped", "delivered"]
+
 interface OrderItemInput {
   id: string
   title: string
@@ -31,6 +35,8 @@ interface OrderItemInput {
 export interface OrderInput {
   id: string
   display_id: number
+  status?: string | null
+  total?: number | null
   email?: string | null
   created_at: string | Date
   currency_code: string
@@ -79,10 +85,10 @@ function designsOf(metadata: OrderItemInput["metadata"]) {
 
 /**
  * What a customer may see of an order they proved they own. Notes and design files
- * meant for the print shop stay out; totals are recomputed from the lines because the
- * order query does not sum them.
+ * meant for the print shop stay out. The lines are as they were ordered, so a discount, a
+ * tax or a return shows as an adjustment between them and the total.
  */
-export function toTrackingView(order: OrderInput, jobs: JobInput[]) {
+export function toTrackingView(order: OrderInput, jobs: JobInput[], transfer: PaymentState | null = null) {
   const items = (order.items ?? []).map((i) => ({
     id: i.id,
     title: i.title,
@@ -94,6 +100,10 @@ export function toTrackingView(order: OrderInput, jobs: JobInput[]) {
   }))
   const subtotal = items.reduce((n, i) => n + i.unit_price * i.quantity, 0)
   const shipping = order.shipping_total ?? 0
+  const listed = Math.round(subtotal + shipping)
+  const canceled = order.status === "canceled" || (jobs.length > 0 && jobs.every((j) => j.status === "cancelled"))
+  // Medusa brings the total of a cancelled order down to what was not refunded, which says nothing to a customer
+  const total = canceled || order.total === null || order.total === undefined ? listed : Math.round(Number(order.total))
   const address = order.shipping_address
   const collection = order.payment_collections?.[0]
   const provider = collection?.payments?.[0]?.provider_id
@@ -101,12 +111,14 @@ export function toTrackingView(order: OrderInput, jobs: JobInput[]) {
   return {
     id: order.id,
     display_id: order.display_id,
+    canceled,
     created_at: new Date(order.created_at).toISOString(),
     currency_code: order.currency_code,
     items,
     subtotal,
     shipping_total: shipping,
-    total: subtotal + shipping,
+    adjustment: total - listed,
+    total,
     shipping_address: address
       ? {
           name: [address.first_name, address.last_name].filter(Boolean).join(" "),
@@ -117,15 +129,20 @@ export function toTrackingView(order: OrderInput, jobs: JobInput[]) {
         }
       : null,
     payment: {
-      method: !provider || provider === "pp_system_default" ? "cod" : provider,
+      method: provider ? (methodOfProvider(provider) ?? provider) : "cod",
       status: collection?.status ?? "not_paid",
+      transfer: transfer && {
+        waiting: transfer.waiting, due: transfer.due, received: transfer.received,
+        missing: transfer.missing, on_delivery: transfer.on_delivery, to_return: transfer.to_return,
+      },
     },
     note: typeof order.metadata?.note === "string" ? order.metadata.note : null,
     jobs: jobs.map((j) => ({
       id: j.id,
       order_item_id: j.order_item_id ?? null,
       side: j.side ?? null,
-      status: j.status,
+      // Nothing more happens to a print of a cancelled order, whether or not anybody pressed cancel on it
+      status: canceled && !SENT.includes(j.status) ? "cancelled" : j.status,
       tracking_number: j.tracking_number ?? null,
     })),
   }
