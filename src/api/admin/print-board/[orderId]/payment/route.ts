@@ -28,10 +28,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     if (money.canceled) return refuse("Đơn hàng đã huỷ nên không nhận tiền nữa.")
     if (total > money.total) return refuse("Số tiền đã nhận không được lớn hơn tổng đơn.")
     await ledger(req.scope).confirm(payment.id, total, note, by)
-    await settle(req.scope, orderId)
   } else {
     if (state.to_return !== body.data.amount) return refuse("Số tiền cần trả vừa thay đổi. Hãy tải lại trang.")
     await ledger(req.scope).markReturned(payment.id, state.to_return, state.returned, body.data.note, by)
   }
+  await settle(req.scope, orderId)
   res.json({ order: await loadBoardOrder(boardDeps(req.scope), orderId) })
 }

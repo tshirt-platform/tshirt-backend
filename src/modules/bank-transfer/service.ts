@@ -11,8 +11,8 @@ import TransferPayment from "./models/transfer-payment"
 
 export type Payment = InferTypeOf<typeof TransferPayment>
 export type Transaction = InferTypeOf<typeof BankTransaction>
-type Change = Partial<Pick<Payment, "confirmed_by" | "confirmed_note" | "confirmed_at" | "unsettled">>
-  & { total?: number; due?: number; confirmed_total?: number }
+/** Money an admin captured in Medusa's own order page counts as confirmed by hand */
+const IN_MEDUSA = { confirmed_by: "Medusa", confirmed_note: "Ghi nhận thanh toán trong trang đơn hàng" }
 export type Recorded = { transaction: Transaction; known: boolean } | { transaction: null; known: false }
 
 class BankTransferService extends MedusaService({ TransferPayment, BankTransaction }) {
@@ -31,13 +31,20 @@ class BankTransferService extends MedusaService({ TransferPayment, BankTransacti
     )
   }
 
-  /** The order was edited before it was paid */
+  /**
+   * The one place where money lets an order go to print. `order` is how Medusa has it now: an edit may have
+   * made it dearer than the amounts stored here. An order once let through never goes back to waiting.
+   */
   @InjectTransactionManager()
-  async reprice(id: string, total: number, due: number, @MedusaContext() shared: Shared = {}): Promise<Payment> {
+  async check(id: string, order: { total: number; due: number; captured: number }, @MedusaContext() shared: Shared = {}): Promise<Payment> {
     await lockLedger(shared)
     const payment = await this.retrieveTransferPayment(id, {}, shared)
-    if (payment.released_at) return payment
-    return this.apply(payment, { total, due }, shared)
+    const reported = receivedOf(await this.bankTotal(id, shared), numberOrNull(payment.confirmed_total))
+    const byHand = order.captured > reported ? { ...IN_MEDUSA, confirmed_total: order.captured, confirmed_at: new Date() } : {}
+    if (payment.released_at) return this.updateTransferPayments({ id, ...byHand }, shared)
+    const enough = Math.max(reported, order.captured) >= order.due
+    const released_at = enough ? new Date() : null
+    return this.updateTransferPayments({ id, total: order.total, due: order.due, released_at, ...byHand }, shared)
   }
 
   /**
@@ -75,18 +82,15 @@ class BankTransferService extends MedusaService({ TransferPayment, BankTransacti
       transfer_payment_id: counts ? payment.id : null,
       review: counts && payment.confirmed_total !== null,
     }, shared)
-    if (counts) await this.apply(payment, { unsettled: true }, shared)
+    if (counts) await this.updateTransferPayments({ id: payment.id, unsettled: true }, shared)
     return { transaction, known: false }
   }
 
-  /** `code` is SePay's own reading and may be cut short, so the memo itself is searched too. Two orders in one memo is nobody's */
+  /** `code` is SePay's own reading: one code, perhaps cut short. So everything is searched, and a memo naming two orders is nobody's */
   private async findPayment(facts: Pick<Incoming, "code" | "content" | "description">, shared: Shared): Promise<Payment | null> {
-    for (const text of [facts.code, facts.content, facts.description]) {
-      const code = codeCandidates(text)
-      const found = code.length > 0 ? await this.listTransferPayments({ code }, { take: 2 }, shared) : []
-      if (found.length > 0) return found.length === 1 ? found[0] : null
-    }
-    return null
+    const code = [...new Set([facts.code, facts.content, facts.description].flatMap(codeCandidates))]
+    const found = code.length > 0 ? await this.listTransferPayments({ code }, { take: 2 }, shared) : []
+    return found.length === 1 ? found[0] : null
   }
 
   @InjectTransactionManager()
@@ -101,7 +105,7 @@ class BankTransferService extends MedusaService({ TransferPayment, BankTransacti
       id: transaction.id, status: "matched", transfer_payment_id: payment.id, order_id: payment.order_id,
       handled_by: by, review: payment.confirmed_total !== null,
     }, shared)
-    await this.apply(payment, { unsettled: true }, shared)
+    await this.updateTransferPayments({ id: payment.id, unsettled: true }, shared)
   }
 
   /** Income that has nothing to do with an order of this store */
@@ -123,7 +127,7 @@ class BankTransferService extends MedusaService({ TransferPayment, BankTransacti
     await this.updateBankTransactions({ id: transaction.id, review: false, handled_by: by }, shared)
     if (isExtra) {
       const confirmed_total = Number(payment.confirmed_total ?? 0) + Number(transaction.amount)
-      await this.apply(payment, { confirmed_total, unsettled: true }, shared)
+      await this.updateTransferPayments({ id: payment.id, confirmed_total, unsettled: true }, shared)
     }
     return payment.id
   }
@@ -134,8 +138,9 @@ class BankTransferService extends MedusaService({ TransferPayment, BankTransacti
     const payment = await this.retrieveTransferPayment(paymentId, {}, shared)
     if (payment.released_at) throw refused("Đơn này đã đủ tiền rồi. Hãy tải lại để xem trạng thái mới nhất.")
     if (total < Number(payment.due)) throw refused("Số tiền đã nhận phải từ số cần chuyển trở lên.")
-    await this.apply(payment, {
-      confirmed_total: total, confirmed_note: note, confirmed_by: by, confirmed_at: new Date(), unsettled: true,
+    const now = new Date()
+    await this.updateTransferPayments({
+      id: payment.id, confirmed_total: total, confirmed_note: note, confirmed_by: by, confirmed_at: now, released_at: now, unsettled: true,
     }, shared)
   }
 
@@ -152,16 +157,19 @@ class BankTransferService extends MedusaService({ TransferPayment, BankTransacti
     }, shared)
   }
 
-  /** Medusa now shows `captured`. Something that came in meanwhile keeps the payment open for another round */
+  /**
+   * The order has been brought in line with `received`. More that came in meanwhile, or money Medusa could not
+   * take, keeps the payment open for another round
+   */
   @InjectTransactionManager()
-  async settled(paymentId: string, received: number, captured: number, @MedusaContext() shared: Shared = {}): Promise<void> {
+  async settled(
+    id: string, result: { received: number; owed: number; unrecorded: number }, @MedusaContext() shared: Shared = {}
+  ): Promise<void> {
     await lockLedger(shared)
-    const payment = await this.retrieveTransferPayment(paymentId, {}, shared)
-    const now = receivedOf((await this.bankTotals([paymentId], shared)).get(paymentId) ?? 0, numberOrNull(payment.confirmed_total), captured)
-    await this.updateTransferPayments({
-      id: paymentId, unsettled: now > received,
-      ...(!payment.released_at && now >= Number(payment.due) ? { released_at: new Date() } : {}),
-    }, shared)
+    const payment = await this.retrieveTransferPayment(id, {}, shared)
+    const now = receivedOf(await this.bankTotal(id, shared), numberOrNull(payment.confirmed_total))
+    const { received, owed, unrecorded } = result
+    await this.updateTransferPayments({ id, owed, unrecorded, unsettled: now > received || unrecorded > 0 }, shared)
   }
 
   /** Sum of what the bank reported per payment */
@@ -184,12 +192,8 @@ class BankTransferService extends MedusaService({ TransferPayment, BankTransacti
     return transaction
   }
 
-  /** Every change to a payment ends here: enough money lets the order go to print, and it never goes back to waiting */
-  private async apply(payment: Payment, change: Change, shared: Shared): Promise<Payment> {
-    const next = { ...payment, ...change }
-    const received = receivedOf((await this.bankTotals([payment.id], shared)).get(payment.id) ?? 0, numberOrNull(next.confirmed_total))
-    const released_at = payment.released_at ?? (received >= Number(next.due) ? new Date() : null)
-    return this.updateTransferPayments({ id: payment.id, ...change, released_at }, shared)
+  private async bankTotal(id: string, shared: Shared): Promise<number> {
+    return (await this.bankTotals([id], shared)).get(id) ?? 0
   }
 }
 

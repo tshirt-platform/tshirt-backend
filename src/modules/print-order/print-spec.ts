@@ -6,6 +6,7 @@ import {
   type PrintMethod,
   type ShirtType,
 } from "@tshirt-platform/shared"
+import type { Hold } from "../../lib/print-board/move"
 import { proofFileName } from "./file-names"
 import { inkPosition } from "./placement"
 import { isDark, type PlanJob, type PrintPlan } from "./print-plan"
@@ -86,16 +87,19 @@ export type SpecInput = {
   report: PrintFilesReport | null
   /** It could not because of the artwork itself, so trying again does not help */
   refused?: boolean
+  hold?: Hold | null
   files: SpecPrint["files"]
   hasProof: boolean
 }
 
-function collectWarnings({ job, plan, report, refused, hasProof }: SpecInput): SpecWarning[] {
+function collectWarnings({ job, plan, report, refused, hold, hasProof }: SpecInput): SpecWarning[] {
   const found = new Map<WarningCode, number | null>()
   const add = (code: WarningCode, when: boolean, value: number | null = null) => {
     if (when && !found.has(code)) found.set(code, value)
   }
 
+  add("order_canceled", hold === "canceled")
+  add("unpaid", hold === "unpaid")
   const empty = report !== null && report.ink_mm === null
   add("empty", empty)
   // With nothing to print, its other measurements only distract

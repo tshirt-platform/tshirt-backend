@@ -25,6 +25,10 @@ const TransferPayment = model.define("transfer_payment", {
   returned_at: model.dateTime().nullable(),
   /** Money came in that Medusa's payment does not show yet */
   unsettled: model.boolean().default(false),
+  /** Received, but Medusa had no payment to put it on. Printing goes on; an admin is told */
+  unrecorded: model.bigNumber().default(0),
+  /** To be given back when last looked at. Only finds the orders: what is shown is worked out afresh */
+  owed: model.bigNumber().default(0),
 })
 
 export default TransferPayment

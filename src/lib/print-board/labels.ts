@@ -12,6 +12,8 @@ export const STATUS_LABEL: Record<BoardStatus, string> = {
   cancelled: "Đã huỷ",
 }
 
+export const TO_RETURN_LABEL = "Cần trả lại tiền"
+
 /** Short names, also on the work order, so the shop and the admin say the same */
 export const METHOD_LABEL: Record<PrintMethod, string> = {
   dtf: "In DTF",

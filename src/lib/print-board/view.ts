@@ -88,13 +88,13 @@ function codTotal(order: OrderRow, total: number): number | null {
   const providers = collections.flatMap((c) => c.payments ?? []).map((p) => p.provider_id)
   if (providers.some((p) => p && p !== "pp_system_default")) return null
   const due = total - collections.reduce((sum, c) => sum + Number(c.captured_amount ?? 0) - Number(c.refunded_amount ?? 0), 0)
-  return due > 0 ? due : null
+  return due > 0 ? Math.round(due) : null
 }
 
 const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null)
 
 export function toBoardOrder(order: OrderRow, jobs: JobDetail[], payment: BoardPayment | null = null): BoardOrder {
-  const total = Number(order.total ?? 0)
+  const total = Math.round(Number(order.total ?? 0))
   const a = order.shipping_address
   const configs = new Map((order.items ?? []).map((i) => [i.id, parsePrintConfig(i.product?.metadata?.print_config)]))
   // City and province hold the same name for Vietnamese addresses
@@ -105,7 +105,7 @@ export function toBoardOrder(order: OrderRow, jobs: JobDetail[], payment: BoardP
     display_id: order.display_id,
     created_at: new Date(order.created_at).toISOString(),
     order_canceled: order.status === "canceled",
-    status: boardStatus(deriveStatus(jobs), payment?.waiting === true),
+    status: boardStatus(deriveStatus(jobs), payment?.waiting === true, order.status === "canceled"),
     customer: { name: customerName(order), phone: a?.phone ?? "", address, email: order.email ?? "" },
     currency_code: order.currency_code,
     total,

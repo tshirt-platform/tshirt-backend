@@ -30,8 +30,14 @@ export const isBank = (id: string): boolean => BANKS.some((b) => b.id === id)
 /** Banks where SePay only sees transfers made to a virtual account */
 const NEED_VIRTUAL_ACCOUNT = new Set(["OCB", "KienLongBank", "MSB", "BIDV"])
 
+/** Official virtual accounts are as long as real ones */
+const SHORTEST_ACCOUNT = 6
+
 /** What a shop has to know about its bank before money is recognised, in the admin's language */
 export function bankAdvice(bank: string, virtualAccount: string, memoWords: string): string | null {
+  if (virtualAccount && (/^TKP/i.test(virtualAccount) || virtualAccount.length < SHORTEST_ACCOUNT)) {
+    return `“${virtualAccount}” giống mã phụ ghi trong nội dung (loại VA theo nội dung) hơn là một số tài khoản, khách sẽ không chuyển được. Để trống ô số tài khoản ảo và ghi mã đó vào ô “Chữ cố định trong nội dung”, ví dụ TKP001.`
+  }
   if (NEED_VIRTUAL_ACCOUNT.has(bank) && !virtualAccount && !/\bTKP/i.test(memoWords)) {
     return bank === "BIDV"
       ? "BIDV cá nhân và hộ kinh doanh cần số tài khoản ảo (VA) thì SePay mới báo được tiền về. Tài khoản doanh nghiệp thì không bắt buộc."

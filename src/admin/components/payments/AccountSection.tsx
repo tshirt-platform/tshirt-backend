@@ -29,10 +29,10 @@ export function AccountSection({ draft, onChange }: Props) {
         <Field id="account-holder" label="Tên chủ tài khoản" hint="Ghi đúng như trên app ngân hàng để khách đối chiếu.">
           <Input id="account-holder" autoComplete="off" value={draft.account_holder} onChange={(e) => onChange({ account_holder: e.target.value })} />
         </Field>
-        <Field id="virtual-account" label="Số tài khoản ảo (nếu có)" hint="Có số này thì khách chuyển vào đây thay cho số tài khoản ở trên.">
+        <Field id="virtual-account" label="Số tài khoản ảo (nếu có)" hint="Chỉ điền VA chính thức: một dãy số tài khoản đầy đủ, khách chuyển thẳng vào được. VA theo nội dung (mã ngắn như TKP001) thì ghi ở ô bên cạnh.">
           <Input id="virtual-account" autoComplete="off" value={draft.virtual_account} onChange={(e) => onChange({ virtual_account: e.target.value })} />
         </Field>
-        <Field id="memo-words" label="Chữ cố định trong nội dung (nếu có)" hint="Một vài ngân hàng bắt buộc, ví dụ SEVQR với VietinBank.">
+        <Field id="memo-words" label="Chữ cố định trong nội dung (nếu có)" hint="Ví dụ SEVQR với VietinBank, hoặc TKP001 nếu SePay cấp cho bạn VA theo nội dung.">
           <Input id="memo-words" autoComplete="off" value={draft.memo_words} onChange={(e) => onChange({ memo_words: e.target.value.toUpperCase() })} />
         </Field>
         <Field id="code-prefix" label="Tiền tố mã thanh toán" hint={`2 đến 5 chữ cái. Mỗi đơn có một mã, ví dụ ${draft.code_prefix || "DH"}7K3MX9QWAE.`}>

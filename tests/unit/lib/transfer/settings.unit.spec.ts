@@ -41,9 +41,11 @@ it("puts amount, memo and the virtual account in the QR code", () => {
 
 it("warns about banks SePay cannot see without more", () => {
   expect(bankAdvice("OCB", "", "")).toContain("tài khoản ảo")
-  expect(bankAdvice("OCB", "VA1", "")).toBeNull()
+  expect(bankAdvice("OCB", "963NQDORDERTKP", "")).toBeNull()
   expect(bankAdvice("VietinBank", "", "")).toContain("SEVQR")
   expect(bankAdvice("VietinBank", "", "SEVQR")).toBeNull()
+  expect(bankAdvice("OCB", "", "TKP001")).toBeNull()
+  for (const memoCode of ["TKP001", "VA1"]) expect(bankAdvice("OCB", memoCode, "")).toContain("theo nội dung")
 })
 
 it("looks back a day past the last good run, and never more than thirty", () => {

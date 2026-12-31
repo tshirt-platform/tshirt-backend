@@ -14,7 +14,7 @@ const limiter = createRateLimiter(10, 10 * 60 * 1000)
 
 const FIELDS = [
   // items.quantity comes back only when the line's detail is requested with it
-  "id", "display_id", "email", "created_at", "currency_code", "shipping_total", "metadata",
+  "id", "display_id", "status", "total", "email", "created_at", "currency_code", "shipping_total", "metadata",
   "items.id", "items.title", "items.quantity", "items.detail.quantity", "items.unit_price", "items.thumbnail", "items.metadata",
   "shipping_address.first_name", "shipping_address.last_name", "shipping_address.phone",
   "shipping_address.address_1", "shipping_address.address_2", "shipping_address.city",

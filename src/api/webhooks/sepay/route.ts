@@ -37,7 +37,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     const account = { number: settings.account_number, virtual: settings.virtual_account }
     const { transaction, known } = await ledger(req.scope).record(incoming, account)
     res.status(200).json({ success: true })
-    if (!known && transaction?.status === "matched" && transaction.order_id) settleLater(req.scope, transaction.order_id)
+    if (!known && transaction?.status === "matched" && transaction.order_id) void settleLater(req.scope, transaction.order_id)
   } catch (e) {
     logger.error(`SePay webhook: transaction ${incoming.source_id} not recorded: ${e instanceof Error ? e.message : String(e)}`)
     res.status(500).json({ success: false, message: "Try again" })

@@ -77,6 +77,11 @@ const PrintOrdersPage = () => {
             <Link to="/settings/payments?tab=transactions" className="text-ui-fg-interactive">Xem các khoản tiền đã về</Link>
           </Text>
         )}
+        {status === "to_return" && (
+          <Text size="small" className="text-ui-fg-subtle">
+            Khách chuyển dư, chuyển hai lần hoặc đơn đã huỷ sau khi trả tiền. Tự chuyển khoản lại cho khách rồi bấm “Đã trả lại khách” để đơn rời khỏi đây.
+          </Text>
+        )}
       </Container>
 
       {error && (
@@ -90,9 +95,9 @@ const PrintOrdersPage = () => {
 
       {data && !error && data.orders.length === 0 && !loading && (
         <Container className="px-6 py-12 text-center">
-          <Text weight="plus">{q ? "Không tìm thấy đơn nào" : "Chưa có đơn nào ở đây"}</Text>
+          <Text weight="plus">{q ? "Không tìm thấy đơn nào" : status === "to_return" ? "Không nợ tiền khách nào" : "Chưa có đơn nào ở đây"}</Text>
           <Text size="small" className="text-ui-fg-subtle">
-            {q ? "Hãy thử số đơn, tên hoặc số điện thoại khác." : "Đơn có áo in sẽ tự hiện ở đây khi khách đặt hàng."}
+            {q ? "Hãy thử số đơn, tên hoặc số điện thoại khác." : status === "to_return" ? "Đơn phải trả lại tiền sẽ tự hiện ở đây." : "Đơn có áo in sẽ tự hiện ở đây khi khách đặt hàng."}
           </Text>
         </Container>
       )}

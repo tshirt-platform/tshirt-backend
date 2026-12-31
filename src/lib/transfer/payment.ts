@@ -3,6 +3,7 @@ import { ledger, loadSettings, type Scope } from "./deps"
 import { moneyOf, receivedOf, type Money } from "./money"
 import { ORDER_MONEY_FIELDS, orderMoney, type MoneyOrder, type OrderMoney } from "./order-payment"
 import { dueOf } from "./plans"
+import { printsCancelled } from "./prints"
 
 export async function findOrder<T extends MoneyOrder>(scope: Scope, id: string, fields: string[] = []): Promise<T | null> {
   const { data } = await scope.resolve("query").graph({
@@ -20,15 +21,21 @@ export async function openPayment(scope: Scope, orderId: string, money: OrderMon
   const [existing] = await service.listTransferPayments({ order_id: orderId }, { take: 1 })
   if (existing) {
     if (existing.released_at || money.canceled || Number(existing.total) === money.total) return existing
-    return service.reprice(existing.id, money.total, dueOf(money.plan, money.total, existing.percent ?? 100))
+    return checkPayment(scope, existing, money)
   }
   const { settings } = await loadSettings(scope)
-  const percent = money.plan === "deposit" ? settings.percent : null
+  const percent = money.plan === "deposit" ? (money.percent ?? settings.percent) : null
   return service.open({
     order_id: orderId, plan: money.plan, percent, total: money.total,
     due: dueOf(money.plan, money.total, percent ?? 100), prefix: settings.code_prefix,
   })
 }
+
+/** Brings the amounts up to date with the order and opens printing when enough is there */
+export const checkPayment = (scope: Scope, payment: Payment, money: OrderMoney): Promise<Payment> =>
+  ledger(scope).check(payment.id, {
+    total: money.total, due: dueOf(money.plan, money.total, payment.percent ?? 100), captured: money.captured,
+  })
 
 export interface PaymentState extends Money {
   due: number
@@ -55,8 +62,8 @@ export interface OpenedPayment {
 /** Null for an order that does not exist or is not paid by transfer */
 export async function loadPayment(scope: Scope, orderId: string): Promise<OpenedPayment | null> {
   const order = await findOrder(scope, orderId)
-  const money = order && orderMoney(order)
-  if (!money) return null
+  if (!order || !orderMoney(order)) return null
+  const money = orderMoney(order, (await printsCancelled(scope, [orderId])).has(orderId)) as OrderMoney
   const payment = await openPayment(scope, orderId, money)
   const totals = await ledger(scope).bankTotals([payment.id])
   return { payment, money, state: paymentState(payment, totals.get(payment.id) ?? 0, money) }

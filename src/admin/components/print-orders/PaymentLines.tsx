@@ -57,6 +57,11 @@ export function PaymentLines({ order, onChanged, withDelivery }: Props) {
           Phải trả lại khách {money(p.to_return)}. Hệ thống không tự trả, bạn cần tự chuyển khoản cho khách.
         </Text>
       )}
+      {p.unrecorded > 0 && (
+        <Text size="small" className="text-ui-fg-error">
+          {money(p.unrecorded)} đã nhận nhưng chưa ghi được vào phần thanh toán của Medusa. Vẫn in và giao bình thường theo số ở đây. Hệ thống tự thử lại mỗi 15 phút.
+        </Text>
+      )}
       <div className="flex flex-wrap gap-2 pt-1 empty:hidden">
         {p.waiting && (
           <Button size="small" variant="secondary" onClick={() => setAsking("received")}>Đã nhận được tiền</Button>

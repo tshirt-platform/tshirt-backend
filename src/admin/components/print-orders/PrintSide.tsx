@@ -1,13 +1,24 @@
 import { useState } from "react"
-import { Button, Select, Text, toast } from "@medusajs/ui"
+import { Button, Select, Text, toast, usePrompt } from "@medusajs/ui"
 import { PRINT_METHOD_IDS, type PrintMethod } from "@tshirt-platform/shared"
 import type { BoardStatus } from "../../../lib/print-board/board"
 import { METHOD_LABEL } from "../../../lib/print-board/labels"
 import { downloadPackage, sideLabel, type BoardJob } from "../../lib/print-board"
 import { PrintStatus } from "./PrintStatus"
 
+/** Printing one of these is a loss for the shop, so the files are not handed out without asking */
+const ASK_FIRST: Partial<Record<BoardStatus, { title: string; description: string }>> = {
+  waiting_payment: {
+    title: "Đơn này chưa nhận đủ tiền",
+    description: "Khách chưa chuyển khoản đủ nên chưa nên in. Phiếu in trong gói sẽ ghi “CHƯA NHẬN TIỀN”. Bạn vẫn muốn tải?",
+  },
+  cancelled: { title: "Đơn này đã huỷ", description: "Đơn đã huỷ thì không in nữa. Bạn vẫn muốn tải file in?" },
+}
+const SENT: BoardStatus[] = ["shipped", "delivered"]
+
 /** One printed side: its preview, how it is printed, and its own status when the order's sides are at different steps */
 export function PrintSide({ job, orderStatus }: { job: BoardJob; orderStatus: BoardStatus }) {
+  const confirm = usePrompt()
   const [loading, setLoading] = useState(false)
   // Only for the download: the order keeps the method it was placed with
   const [method, setMethod] = useState<PrintMethod>(job.method)
@@ -15,7 +26,12 @@ export function PrintSide({ job, orderStatus }: { job: BoardJob; orderStatus: Bo
   // Waiting for money is said once, on the order
   const usual = orderStatus === "waiting_payment" ? "pending" : orderStatus
 
+  // In a cancelled order only what already left the shop is worth telling apart
+  const differs = job.status !== usual && (orderStatus !== "cancelled" || SENT.includes(job.status))
+
   async function download() {
+    const ask = ASK_FIRST[orderStatus]
+    if (ask && !(await confirm({ ...ask, confirmText: "Vẫn tải", cancelText: "Không tải" }))) return
     setLoading(true)
     try {
       const { warnings, processed } = await downloadPackage(job.id, method)
@@ -61,7 +77,7 @@ export function PrintSide({ job, orderStatus }: { job: BoardJob; orderStatus: Bo
       <Button size="small" variant="secondary" className="w-full" isLoading={loading} onClick={download}>
         Tải file in
       </Button>
-      {job.status !== usual && <PrintStatus status={job.status} />}
+      {differs && <PrintStatus status={job.status} />}
     </div>
   )
 }

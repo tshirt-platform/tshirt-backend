@@ -5,7 +5,7 @@ const status = z.enum(PRINT_JOB_STATUSES, { errorMap: () => ({ message: "Trạng
 const pageError = { message: "Số trang không hợp lệ." }
 
 export const boardQuerySchema = z.object({
-  status: z.enum(["waiting_payment", ...PRINT_JOB_STATUSES], { errorMap: () => ({ message: "Trạng thái không hợp lệ." }) }).optional(),
+  status: z.enum(["waiting_payment", "to_return", ...PRINT_JOB_STATUSES], { errorMap: () => ({ message: "Trạng thái không hợp lệ." }) }).optional(),
   q: z.string({ invalid_type_error: "Từ khoá không hợp lệ." }).trim().max(100, "Từ khoá dài tối đa 100 ký tự.").optional(),
   offset: z.coerce.number(pageError).int(pageError).min(0, pageError).default(0),
   limit: z.coerce.number(pageError).int(pageError).min(1, pageError).max(100, pageError).default(20),

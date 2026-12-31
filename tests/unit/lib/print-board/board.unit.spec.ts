@@ -25,7 +25,7 @@ describe("groupByOrder", () => {
       ["order_01C", "cancelled", 1], ["order_01B", "proof_approved", 1], ["order_01A", "pending", 2],
     ])
     expect(countByStatus(groups)).toEqual({
-      all: 3, waiting_payment: 0, pending: 1, proof_approved: 1, processing: 0, shipped: 0, delivered: 0, cancelled: 1,
+      all: 3, waiting_payment: 0, to_return: 0, pending: 1, proof_approved: 1, processing: 0, shipped: 0, delivered: 0, cancelled: 1,
     })
   })
 })
@@ -38,6 +38,11 @@ describe("orders waiting for a transfer", () => {
     expect(groups.map((g) => g.status)).toEqual(["cancelled", "processing", "waiting_payment"])
     expect(countByStatus(groups)).toMatchObject({ all: 3, waiting_payment: 1, pending: 0 })
   })
+})
+
+it("shows an order that was cancelled as cancelled, wherever its prints are", () => {
+  const groups = groupByOrder([job("a", "pending", "order_01A"), job("b", "processing", "order_01B")], new Set(["order_01A"]), new Set(["order_01A", "order_01B"]))
+  expect(groups.map((g) => g.status)).toEqual(["cancelled", "cancelled"])
 })
 
 describe("planMove", () => {

@@ -28,6 +28,10 @@ describe("moneyOf", () => {
     ["cancelled before paying", { canceled: true }, { waiting: false, missing: 0, on_delivery: 0, to_return: 0 }],
     ["cancelled after paying", { canceled: true, received: 112000, released: true, captured: 112000, refunded: 112000 }, { waiting: false, missing: 0, on_delivery: 0, to_return: 112000 }],
     ["paid after it was cancelled", { canceled: true, received: 112000 }, { waiting: false, missing: 0, on_delivery: 0, to_return: 112000 }],
+    ["made cheaper after it was paid", { total: 224000, received: 423000, captured: 423000, released: true }, { waiting: false, missing: 0, on_delivery: 0, to_return: 199000 }],
+    ["made cheaper, and refunded in Medusa", { received: 423000, captured: 423000, refunded: 199000, released: true }, { waiting: false, missing: 0, on_delivery: 0, to_return: 199000 }],
+    ["that refund sent back by hand", { received: 423000, captured: 423000, refunded: 199000, returned: 199000, released: true }, { waiting: false, missing: 0, on_delivery: 0, to_return: 0 }],
+    ["made dearer after the excess went back", { total: 300000, received: 250000, returned: 26000, captured: 224000, released: true }, { waiting: false, missing: 0, on_delivery: 76000, to_return: 0 }],
   ])("%s", (_, input, expected) => {
     expect(moneyOf(order(input))).toEqual(expected)
   })

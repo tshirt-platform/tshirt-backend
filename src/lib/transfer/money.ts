@@ -26,10 +26,13 @@ export interface Money {
 }
 
 export function moneyOf(m: MoneyInput): Money {
-  const net = m.received - m.refunded
+  // A refund in Medusa only writes a record of what is then sent back by hand: the same money, counted once
+  const net = m.received - Math.max(m.refunded, m.returned)
   const waiting = !m.canceled && !m.released
   // Capturing follows a moment after the money, so what is about to be captured counts as held
-  const held = m.canceled ? 0 : Math.max(m.captured, Math.min(m.received, m.total)) - m.refunded
+  const booked = Math.max(m.captured, Math.min(m.received, m.total)) - m.refunded
+  // An edit or a return may have made the order cheaper than what was captured for it
+  const held = m.canceled ? 0 : Math.min(booked, m.total)
   return {
     waiting,
     missing: waiting ? Math.max(0, m.due - net) : 0,

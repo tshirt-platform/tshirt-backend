@@ -18,7 +18,9 @@ export interface Incoming {
   happened_at: Date
 }
 
-const text = z.union([z.string(), z.number()]).nullish().transform((v) => (v === null || v === undefined ? "" : String(v)))
+/** Postgres refuses a NUL character, and one in a memo must not lose the money */
+const clean = (v: string | number): string => String(v).replaceAll("\u0000", "")
+const text = z.union([z.string(), z.number()]).nullish().transform((v) => (v === null || v === undefined ? "" : clean(v)))
 const amount = z.coerce.number().finite().min(0)
 
 /** Bank time in Vietnam, "2024-07-02 11:08:33". An unreadable one becomes now: the money still counts */
@@ -29,7 +31,7 @@ export function vietnamTime(value: string): Date {
 }
 
 const webhookSchema = z.object({
-  id: z.union([z.string().min(1), z.number()]).transform(String),
+  id: z.union([z.string().min(1), z.number()]).transform(clean),
   gateway: text, transactionDate: text, accountNumber: text.pipe(z.string().min(1)), subAccount: text, code: text,
   content: text, description: text, referenceCode: text,
   transferType: z.enum(["in", "out"]),
@@ -49,7 +51,7 @@ export function fromWebhook(body: unknown): Incoming | null {
 }
 
 const apiSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().min(1).transform(clean),
   transaction_date: text, account_number: text.pipe(z.string().min(1)), va: text, code: text, transaction_content: text,
   reference_number: text, bank_brand_name: text,
   amount_in: z.coerce.number().finite().nullish(),

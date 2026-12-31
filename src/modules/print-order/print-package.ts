@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from "fflate"
 import type { PrintMethod } from "@tshirt-platform/shared"
+import type { Hold } from "../../lib/print-board/move"
 import { fileToken, printName, proofFileName } from "./file-names"
 import { planPrint, type OrderContext, type PrintPlan } from "./print-plan"
 import { buildPrintSpec, type JobForSpec, type SpecPrint } from "./print-spec"
@@ -23,6 +24,8 @@ type PackageInput = {
   job: JobForSpec
   /** Print another way than the order says */
   method?: PrintMethod
+  /** Why it must not be printed yet, or at all */
+  hold?: Hold | null
   fetchFile: (url: string) => Promise<Uint8Array>
   renderFiles: RenderFiles
   logger?: Logger
@@ -89,6 +92,7 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
     plan,
     report: rendered?.report ?? null,
     refused,
+    hold: input.hold,
     files: listed,
     hasProof: proof !== null,
   })

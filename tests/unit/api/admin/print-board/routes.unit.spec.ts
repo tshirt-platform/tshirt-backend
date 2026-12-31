@@ -1,5 +1,6 @@
 import { GET as list } from "../../../../../src/api/admin/print-board/route"
 import { GET as detail, POST } from "../../../../../src/api/admin/print-board/[orderId]/route"
+import { POST as POST_JOB } from "../../../../../src/api/admin/print-orders/[id]/route"
 import { PUT } from "../../../../../src/api/admin/print-board/[orderId]/tracking/route"
 
 type Job = { id: string; order_id: string; status: string }
@@ -7,6 +8,7 @@ type Job = { id: string; order_id: string; status: string }
 const query = { graph: jest.fn() }
 const store = {
   listPrintJobs: jest.fn(), updatePrintJobs: jest.fn(), listTransferPayments: jest.fn(), bankTotals: jest.fn(),
+  retrievePrintJob: jest.fn(async (id: string) => jobs.find((j) => j.id === id)),
 }
 let jobs: Job[]
 
@@ -160,6 +162,32 @@ describe("an order waiting for its deposit", () => {
     expect(refused).toMatchObject({ code: 400, body: { message: expect.stringContaining("chưa nhận đủ tiền") } })
     expect(store.updatePrintJobs).not.toHaveBeenCalled()
     expect((await run(POST, { params: { orderId: "order_01C" }, body: { status: "cancelled" } })).code).toBe(200)
+  })
+
+  it("shows a cancelled order as cancelled and lets it only be cancelled", async () => {
+    const plain = query.graph.getMockImplementation()
+    query.graph.mockImplementation(async (q: object) => ({ data: (await plain?.(q)).data.map((o: object) => ({ ...o, status: "canceled" })) }))
+    const { body } = await run(list, { query: { status: "cancelled" } })
+    expect(body).toMatchObject({ count: 3, counts: { cancelled: 3, waiting_payment: 0, pending: 0 } })
+    // The first is a COD order: its cancellation counts just the same
+    for (const orderId of ["order_01A", "order_01C"]) {
+      const refused = await run(POST, { params: { orderId }, body: { status: "proof_approved" } })
+      expect(refused).toMatchObject({ code: 400, body: { message: expect.stringContaining("đã huỷ") } })
+    }
+    const one = await run(POST_JOB, { params: { id: "pj_4" }, body: { status: "proof_approved" } })
+    expect(one).toMatchObject({ code: 400, body: { message: expect.stringContaining("đã huỷ") } })
+    expect(store.updatePrintJobs).not.toHaveBeenCalled()
+    expect((await run(POST, { params: { orderId: "order_01C" }, body: { status: "cancelled" } })).code).toBe(200)
+  })
+
+  it("lists money owed for an order whose prints were cancelled, until it went back", async () => {
+    store.bankTotals.mockResolvedValue(new Map([["tpay_1", 112000]]))
+    jobs[3].status = "cancelled"
+    const { body } = await run(list, { query: { status: "to_return" } })
+    expect(body).toMatchObject({ count: 1, counts: { all: 3, cancelled: 1, to_return: 1 } })
+    expect(body.orders[0]).toMatchObject({ id: "order_01C", status: "cancelled", payment: { to_return: 112000, waiting: false } })
+    store.listTransferPayments.mockImplementation(async () => [{ ...payment, returned_total: 112000 }])
+    expect((await run(list, { query: { status: "to_return" } })).body).toMatchObject({ count: 0, counts: { to_return: 0 } })
   })
 
   it("goes to print once the bank reported the deposit", async () => {

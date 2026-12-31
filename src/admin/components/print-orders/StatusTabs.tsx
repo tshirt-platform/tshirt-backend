@@ -1,6 +1,6 @@
 import { clx } from "@medusajs/ui"
 import { PRINT_JOB_STATUSES } from "@tshirt-platform/shared"
-import { STATUS_LABEL } from "../../../lib/print-board/labels"
+import { STATUS_LABEL, TO_RETURN_LABEL } from "../../../lib/print-board/labels"
 import type { BoardPage } from "../../lib/print-board"
 
 type Props = { value: string; counts?: BoardPage["counts"]; onChange: (status: string) => void }
@@ -9,6 +9,7 @@ const TABS = [
   { status: "", key: "all", label: "Tất cả" } as const,
   { status: "waiting_payment", key: "waiting_payment", label: STATUS_LABEL.waiting_payment } as const,
   ...PRINT_JOB_STATUSES.map((s) => ({ status: s, key: s, label: STATUS_LABEL[s] })),
+  { status: "to_return", key: "to_return", label: TO_RETURN_LABEL } as const,
 ]
 
 export const StatusTabs = ({ value, counts, onChange }: Props) => (
@@ -27,7 +28,7 @@ export const StatusTabs = ({ value, counts, onChange }: Props) => (
         )}
       >
         {label}
-        {counts && <span className="text-ui-fg-muted ml-1.5 tabular-nums">{counts[key]}</span>}
+        {counts && <span className={clx("ml-1.5 tabular-nums", key === "to_return" && counts[key] > 0 ? "text-ui-fg-error" : "text-ui-fg-muted")}>{counts[key]}</span>}
       </button>
     ))}
   </div>

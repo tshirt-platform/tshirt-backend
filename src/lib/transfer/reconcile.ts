@@ -7,6 +7,8 @@ import { settleLater } from "./settle"
 /** Kept apart from the payment settings, so a run never overwrites what an admin is saving */
 export const SYNC_STATE = "payments-sync"
 const MAX_LOOK_BACK_MS = 30 * DAY_MS
+const MAX_IN_A_ROW = 5
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export type SyncResult = { ok: true; checked: number; added: number } | { ok: false; message: string }
 
@@ -33,32 +35,47 @@ async function run(container: MedusaContainer): Promise<SyncResult> {
   const before = (await store.describe(SYNC_STATE))?.value ?? {}
   const lastOk = typeof before.ok_at === "string" ? before.ok_at : null
   const started = new Date()
+  const logger = container.resolve("logger")
   const account = { number: settings.account_number, virtual: settings.virtual_account }
-  let [checked, added] = [0, 0]
+  let [checked, added, inARow] = [0, 0, 0]
   let newest = 0
+  let firstLost: Date | null = null
+  /** Goes on from here next time: never past now, and never past a transaction that could not be stored */
+  const upTo = (at: number | null): string | null => {
+    if (at === null) return lastOk
+    return new Date(Math.min(at, started.getTime(), firstLost?.getTime() ?? Infinity)).toISOString()
+  }
   try {
     for await (const rows of transactionsSince(apiToken, lookBackFrom(lastOk))) {
       for (const row of rows) {
         const incoming = fromApi(row)
         if (!incoming) {
-          container.resolve("logger").error("SePay reconciliation: a transaction could not be read and was skipped")
+          logger.error("SePay reconciliation: a transaction could not be read and was skipped")
           continue
         }
         checked += 1
+        try {
+          if (await take(container, incoming, account)) added += 1
+          inARow = 0
+        } catch (e) {
+          logger.error(`SePay reconciliation: transaction ${incoming.source_id} not stored: ${reason(e)}`)
+          if (!firstLost || incoming.happened_at < firstLost) firstLost = incoming.happened_at
+          // One bad row is passed over; when nothing can be stored the database is what is wrong
+          if (++inARow >= MAX_IN_A_ROW) throw e
+        }
         newest = Math.max(newest, incoming.happened_at.getTime())
-        if (await take(container, incoming, account)) added += 1
       }
     }
   } catch (e) {
     const message = e instanceof SepayApiError ? e.message : "Đối soát bị lỗi giữa chừng. Hãy thử lại."
-    container.resolve("logger").error(`SePay reconciliation: ${e instanceof Error ? e.message : String(e)}`)
+    logger.error(`SePay reconciliation: ${reason(e)}`)
     // What was read stays recorded; the next run goes on from the last transaction seen
-    const okAt = newest > 0 ? new Date(newest).toISOString() : lastOk
-    await store.save(SYNC_STATE, { ok_at: okAt, tried_at: started.toISOString(), error: message })
+    await store.save(SYNC_STATE, { ok_at: upTo(newest > 0 ? newest : null), tried_at: started.toISOString(), error: message })
     return { ok: false, message }
   }
-  await store.save(SYNC_STATE, { ok_at: started.toISOString(), tried_at: started.toISOString(), error: null })
-  return { ok: true, checked, added }
+  const error = firstLost ? "Có giao dịch SePay báo mà chưa lưu được. Hệ thống sẽ thử lại, hãy so với sao kê ngân hàng." : null
+  await store.save(SYNC_STATE, { ok_at: upTo(started.getTime()), tried_at: started.toISOString(), error })
+  return error ? { ok: false, message: error } : { ok: true, checked, added }
 }
 
 /** The token sees every account of the company: money of other accounts is only noted when it names an order */
@@ -66,6 +83,6 @@ async function take(container: MedusaContainer, incoming: Incoming, account: { n
   if (incoming.direction === "out") return false
   const { transaction, known } = await ledger(container).record(incoming, account, { onlyOwn: true })
   if (!transaction || known) return false
-  if (transaction.status === "matched" && transaction.order_id) settleLater(container, transaction.order_id)
+  if (transaction.status === "matched" && transaction.order_id) void settleLater(container, transaction.order_id)
   return true
 }

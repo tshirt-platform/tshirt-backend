@@ -25,7 +25,9 @@ moduleIntegrationTestRunner<BankTransferService>({
     const open = (order_id = "order_1") =>
       service.open({ order_id, plan: "deposit", percent: 50, total: 224000, due: 112000, prefix: "DH" })
     const totalOf = async (p: Payment) => (await service.bankTotals([p.id])).get(p.id) ?? 0
-    const released = async (p: Payment) => (await service.retrieveTransferPayment(p.id)).released_at !== null
+    /** What settling an order asks: is there enough for the order as it is now? */
+    const released = async (p: Payment, order = { total: 224000, due: 112000, captured: 0 }) =>
+      (await service.check(p.id, order)).released_at !== null
 
     describe("the ledger", () => {
       it("opens one payment per order, also when asked many times at once", async () => {
@@ -73,7 +75,11 @@ moduleIntegrationTestRunner<BankTransferService>({
       it("finds the code in the memo when SePay read none or a wrong one, and guesses nothing from two codes", async () => {
         const [p, q] = [await open(), await open("order_2")]
         expect((await service.record(incoming({ code: p.code.slice(0, 8), content: `CT ${p.code.toLowerCase()}` }), ACCOUNT)).transaction?.order_id).toBe("order_1")
-        expect((await service.record(incoming({ content: `${p.code} ${q.code}` }), ACCOUNT)).transaction?.status).toBe("unmatched")
+        for (const code of [null, p.code]) {
+          expect((await service.record(incoming({ code, content: `${p.code} ${q.code}` }), ACCOUNT)).transaction?.status).toBe("unmatched")
+        }
+        expect((await service.record(incoming({ code: p.code, content: "MBVCB", description: q.code }), ACCOUNT)).transaction?.status).toBe("unmatched")
+        expect((await service.record(incoming({ code: q.code, content: q.code, description: q.code }), ACCOUNT)).transaction?.order_id).toBe("order_2")
       })
 
       it("writes down but does not count unknown codes, other accounts and money going out", async () => {
@@ -109,6 +115,40 @@ moduleIntegrationTestRunner<BankTransferService>({
         await expect(service.review(transaction?.id ?? "", true, "a@example.com")).rejects.toThrow("đã được xử lý")
       })
 
+      it("compares with the order as it is now, and never takes back what was let through", async () => {
+        const p = await open()
+        await service.record(incoming({ content: p.code }), ACCOUNT)
+        expect(await released(p, { total: 423000, due: 212000, captured: 0 })).toBe(false)
+        expect(Number((await service.retrieveTransferPayment(p.id)).due)).toBe(212000)
+        expect(await released(p)).toBe(true)
+        expect(await released(p, { total: 423000, due: 212000, captured: 0 })).toBe(true)
+      })
+
+      it("asks about a transfer that comes after a capture by hand in Medusa", async () => {
+        const p = await open()
+        expect(await released(p, { total: 224000, due: 112000, captured: 112000 })).toBe(true)
+        expect((await service.record(incoming({ content: p.code }), ACCOUNT)).transaction?.review).toBe(true)
+        expect(await service.retrieveTransferPayment(p.id)).toMatchObject({ confirmed_by: "Medusa" })
+      })
+
+      it("does not take our own captures for ones made by hand", async () => {
+        const p = await open()
+        await service.record(incoming({ content: p.code }), ACCOUNT)
+        await service.check(p.id, { total: 224000, due: 112000, captured: 112000 })
+        expect((await service.retrieveTransferPayment(p.id)).confirmed_total).toBeNull()
+        expect((await service.record(incoming({ content: p.code, amount: 5000 }), ACCOUNT)).transaction?.review).toBe(false)
+      })
+
+      it("stays open while Medusa has no place for the money, and remembers what is owed", async () => {
+        const p = await open()
+        await service.record(incoming({ content: p.code }), ACCOUNT)
+        await service.settled(p.id, { received: 112000, owed: 7000, unrecorded: 112000 })
+        const [row] = await service.listTransferPayments({ owed: { $gt: 0 } })
+        expect([row.unsettled, Number(row.unrecorded), Number(row.owed)]).toEqual([true, 112000, 7000])
+        await service.settled(p.id, { received: 112000, owed: 0, unrecorded: 0 })
+        expect(await service.listTransferPayments({ unsettled: true })).toHaveLength(0)
+      })
+
       it("writes money given back once on a double click", async () => {
         const p = await open()
         const tries = await Promise.allSettled([1, 2].map(() => service.markReturned(p.id, 5000, 0, "đã trả", "a@example.com")))
@@ -120,9 +160,9 @@ moduleIntegrationTestRunner<BankTransferService>({
         const p = await open()
         await service.record(incoming({ content: p.code, amount: 50000 }), ACCOUNT)
         await service.record(incoming({ content: p.code, amount: 30000 }), ACCOUNT)
-        await service.settled(p.id, 50000, 0)
+        await service.settled(p.id, { received: 50000, owed: 0, unrecorded: 0 })
         expect((await service.retrieveTransferPayment(p.id)).unsettled).toBe(true)
-        await service.settled(p.id, 80000, 50000)
+        await service.settled(p.id, { received: 80000, owed: 0, unrecorded: 0 })
         expect((await service.retrieveTransferPayment(p.id)).unsettled).toBe(false)
       })
     })
