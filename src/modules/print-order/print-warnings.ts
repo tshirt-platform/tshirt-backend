@@ -25,6 +25,9 @@ export type WarningContext = { method: PrintMethod; minLineMm: number; maxColors
 
 export const decimal = (v: number): string => String(Math.round(v * 10) / 10).replace(".", ",")
 
+/** The renderer makes no more plates than this, whatever the product allows */
+const MOST_INKS = 12
+
 const SOFT_EDGE_ACTION: Record<PrintMethod, string> = {
   dtf: "In thử 1 cái. Viền bị cứng hoặc lộ trắng thì báo cửa hàng sửa hình, hoặc nhờ cửa hàng gửi file kiểu In DTG.",
   dtg: "In thử 1 cái và so với ảnh mẫu.",
@@ -49,9 +52,10 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
       return text("Hình có chỗ mờ dần hoặc trong mờ (bóng đổ, viền nhoè).", SOFT_EDGE_ACTION[ctx.method])
     case "too_many_colors": {
       // Also sent when nothing was over the limit but two shades were close enough to be taken for one ink
-      const over = value !== null && (ctx.maxColors === null || value > ctx.maxColors)
+      const most = ctx.maxColors === null ? null : Math.min(ctx.maxColors, MOST_INKS)
+      const over = value !== null && (most === null || value > most)
       const problem = over
-        ? `Hình có ${decimal(value)} màu${ctx.maxColors === null ? "" : `, mức tối đa là ${ctx.maxColors} màu`}. Các màu gần giống nhau đã được gộp lại.`
+        ? `Hình có ${decimal(value)} màu${most === null ? "" : `, mức tối đa là ${most} màu`}. Các màu gần giống nhau đã được gộp lại.`
         : "Hình có những màu gần giống nhau, đã được gộp lại thành một màu mực."
       return text(problem, "So file ghép màu với ảnh mẫu. Màu lệch nhiều thì nhờ cửa hàng gửi file kiểu In DTF.")
     }
