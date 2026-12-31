@@ -70,6 +70,26 @@ describe("buildWorkOrderHtml", () => {
     expect(read(page())).not.toContain("lật")
   })
 
+  it("tells the PDF for the press from the picture for the eye", () => {
+    const files = [
+      { name: "a_plates.pdf", kind: "composite" as const, color_hex: null },
+      { name: "a_composite.png", kind: "composite" as const, color_hex: null },
+    ]
+    const html = page({ method: "screen", report: { ...report, files } })
+    expect(read(/<tr><th>PDF đủ khuôn.*?<\/tr>/.exec(html)?.[0] ?? "")).toMatch(/cỡ 100%.*a_plates\.pdf$/)
+    expect(read(/<tr><th>Hình ghép đủ màu.*?<\/tr>/.exec(html)?.[0] ?? "")).toMatch(/không dùng để in.*a_composite\.png$/)
+  })
+
+  it("explains why a plate is larger than the print", () => {
+    const files = [{ name: "a_plate-1.png", kind: "plate" as const, color_hex: "#FFFFFF" }]
+    expect(read(page({ method: "screen", report: { ...report, files } }))).toContain("lề 1,2 cm chứa dấu canh khuôn")
+  })
+
+  it("says that only the cuts of a vinyl print are mirrored", () => {
+    const files = [{ name: "a_cut-1.svg", kind: "cut" as const, color_hex: "#FFFFFF" }]
+    expect(read(page({ method: "vinyl", report: { ...report, files } }))).toContain("File cắt đã lật ngược (như soi gương) sẵn")
+  })
+
   it("draws to scale only when the ordered size is known", () => {
     expect(read(page({ config: DEFAULT_PRINT_CONFIG_META }))).toContain("vẽ đúng tỉ lệ size L")
     expect(read(page())).toContain("không đúng tỉ lệ")

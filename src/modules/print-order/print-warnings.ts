@@ -3,6 +3,7 @@ import { METHOD_LABEL } from "../../lib/print-board/labels"
 
 type OwnCode =
   | "not_processed"
+  | "artwork_refused"
   | "no_placement"
   | "no_collar"
   | "no_size"
@@ -20,7 +21,7 @@ export type SpecWarning = {
   action: string
 }
 
-export type WarningContext = { method: PrintMethod; minLineMm: number; maxColors: number | null }
+export type WarningContext = { method: PrintMethod; minLineMm: number; maxColors: number | null; dpi: number | null }
 
 export const decimal = (v: number): string => String(Math.round(v * 10) / 10).replace(".", ",")
 
@@ -48,7 +49,7 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
       return text("Hình có chỗ mờ dần hoặc trong mờ (bóng đổ, viền nhoè).", SOFT_EDGE_ACTION[ctx.method])
     case "too_many_colors":
       return text(
-        `Hình có ${value === null ? "nhiều màu" : `${decimal(value)} màu`}${ctx.maxColors === null ? "" : `, mức tối đa là ${ctx.maxColors} màu`}.`,
+        `Hình có ${value === null ? "nhiều màu" : `${decimal(value)} màu`}${ctx.maxColors === null ? "" : `, mức tối đa là ${ctx.maxColors} màu`}. Các màu gần giống nhau đã được gộp lại.`,
         "So file ghép màu với ảnh mẫu. Màu lệch nhiều thì nhờ cửa hàng gửi file kiểu In DTF."
       )
     case "dark_garment":
@@ -58,13 +59,18 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
       )
     case "size_mismatch":
       return text(
-        "File của khách không khớp với khung in đã lưu trong đơn, nên kích thước ghi ở đây có thể sai.",
-        "Hỏi cửa hàng kích thước đúng trước khi in."
+        `Độ phân giải thật của file khách${value === null ? "" : ` là ${decimal(value)} DPI`}, khác mức ${ctx.dpi === null ? "" : `${decimal(ctx.dpi)} DPI `}ghi trong đơn. Cỡ in vẫn đúng như phiếu này.`,
+        "So hình với ảnh mẫu. Hình bị mờ hoặc bị méo thì báo cửa hàng trước khi in."
       )
     case "not_processed":
       return text(
         "Máy chủ xử lý file in không chạy được, nên gói này chỉ có file gốc của khách và chưa đo được cỡ hình.",
         "Cửa hàng chờ ít phút rồi tải lại gói này. Đừng tự đoán kích thước để in."
+      )
+    case "artwork_refused":
+      return text(
+        "File thiết kế bị hỏng, quá lớn hoặc quá nhỏ nên không tách được file in. Gói này chỉ có file gốc của khách và chưa đo được cỡ hình.",
+        "Tải lại cũng không khác. Cửa hàng mở file gốc kiểm tra và hỏi lại khách."
       )
     case "no_placement":
       return text("Đơn này không lưu kích thước và vị trí in.", "Hỏi cửa hàng hình rộng bao nhiêu cm và đặt ở đâu.")

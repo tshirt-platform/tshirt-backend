@@ -8,6 +8,11 @@ const MAX_ZIP_BYTES = 300 * 1024 * 1024
 /** Names go into the shop's zip and the work order, so nothing that could leave a folder */
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+$/
 
+/** The renderer works, but not on this artwork */
+export class ArtworkRefusedError extends Error {}
+// Unreadable, too large, or something in the job out of range. 401 and 404 are ours to fix, not the customer's
+const REFUSED = [400, 413, 422]
+
 const mm = z.number().finite()
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i)
 const reportSchema = z.object({
@@ -58,7 +63,10 @@ export const requestPrintFiles: RenderFiles = async (artwork, job) => {
     body: form,
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
-  if (!res.ok) throw new Error(`The render service answered ${res.status}: ${(await res.text()).slice(0, 300)}`)
+  if (!res.ok) {
+    const message = `The render service answered ${res.status}: ${(await res.text()).slice(0, 300)}`
+    throw REFUSED.includes(res.status) ? new ArtworkRefusedError(message) : new Error(message)
+  }
   if (Number(res.headers.get("content-length") ?? 0) > MAX_ZIP_BYTES) throw new Error("The print files are too large")
   return readPrintFiles(new Uint8Array(await res.arrayBuffer()))
 }

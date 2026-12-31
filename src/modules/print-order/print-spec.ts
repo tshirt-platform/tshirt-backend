@@ -84,20 +84,24 @@ export type SpecInput = {
   plan: PrintPlan
   /** Null when the render service could not process the artwork */
   report: PrintFilesReport | null
+  /** It could not because of the artwork itself, so trying again does not help */
+  refused?: boolean
   files: SpecPrint["files"]
   hasProof: boolean
 }
 
-function collectWarnings({ job, plan, report, hasProof }: SpecInput): SpecWarning[] {
+function collectWarnings({ job, plan, report, refused, hasProof }: SpecInput): SpecWarning[] {
   const found = new Map<WarningCode, number | null>()
   const add = (code: WarningCode, when: boolean, value: number | null = null) => {
     if (when && !found.has(code)) found.set(code, value)
   }
 
-  for (const w of report?.warnings ?? []) add(w.code, true, w.value)
-  add("empty", report !== null && report.ink_mm === null)
+  const empty = report !== null && report.ink_mm === null
+  add("empty", empty)
+  // With nothing to print, its other measurements only distract
+  for (const w of report?.warnings ?? []) add(w.code, !empty, w.value)
   add("no_placement", plan.placement === null)
-  add("not_processed", report === null && plan.placement !== null)
+  add(refused ? "artwork_refused" : "not_processed", report === null && plan.placement !== null)
   // Asked for here too, since the render service may not have looked at the file
   add("dark_garment", PRINT_METHODS[plan.method].lightClothOnly && plan.garmentHex !== null && isDark(plan.garmentHex))
   add("no_collar", Boolean(report?.ink_mm) && plan.collarDropMm === null)
@@ -105,7 +109,7 @@ function collectWarnings({ job, plan, report, hasProof }: SpecInput): SpecWarnin
   add("no_color", !job.color_name)
   add("underbase_unknown", PRINT_METHODS[plan.method].whiteLayer && job.needs_underbase == null)
   add("no_proof", !hasProof)
-  return [...found].map(([code, value]) => describeWarning(code, value, plan))
+  return [...found].map(([code, value]) => describeWarning(code, value, { ...plan, dpi: plan.placement?.dpi ?? null }))
 }
 
 export function buildPrintSpec(input: SpecInput): PrintSpec {

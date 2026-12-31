@@ -1,22 +1,23 @@
 import { z } from "zod"
 import { PRINT_METHOD_IDS, SHIRT_TYPES, type PrintFilesReport, type PrintPlacement } from "@tshirt-platform/shared"
 
-const MAX_MM = 3000
-const size = (max: number) => z.object({ width: z.number().positive().max(max), height: z.number().positive().max(max) })
+// The ranges tshirt-render accepts: outside them there is no print to make
+const MAX_MM = 2000
+const size = (min: number, max: number) => z.object({ width: z.number().min(min).max(max), height: z.number().min(min).max(max) })
 const offset = z.number().min(-MAX_MM).max(MAX_MM)
 
 const placementSchema = z.object({
   side: z.enum(["front", "back"]),
-  print_size_mm: size(MAX_MM),
-  artwork_px: size(40_000),
-  dpi: z.number().min(50).max(2400),
+  print_size_mm: size(10, MAX_MM),
+  artwork_px: size(1, 40_000),
+  dpi: z.number().min(72).max(1200),
   top_offset_mm: offset,
   horizontal_offset_mm: offset,
   // An unusable extra falls back to the product's setting; it does not cost the shop the print size
   method: z.enum(PRINT_METHOD_IDS as [PrintMethodId, ...PrintMethodId[]]).optional().catch(undefined),
   garment_type: z.enum(SHIRT_TYPES).optional().catch(undefined),
   collar_drop_mm: z.number().min(0).max(MAX_MM).optional().catch(undefined),
-  min_line_mm: z.number().min(0).max(50).optional().catch(undefined),
+  min_line_mm: z.number().min(0).max(20).optional().catch(undefined),
   max_colors: z.number().int().min(1).nullable().optional().catch(undefined),
 })
 type PrintMethodId = (typeof PRINT_METHOD_IDS)[number]
