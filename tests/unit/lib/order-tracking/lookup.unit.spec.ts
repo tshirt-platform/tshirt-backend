@@ -43,7 +43,7 @@ const order: OrderInput = {
       metadata: {
         garment: { color_name: "Kem", size: "L" },
         designs: [
-          { side: "front", png_url: "https://f/front.png", json_url: "https://f/front.json", preview_url: "https://f/front.jpg" },
+          { side: "front", png_url: "https://f/front.png", json_url: "https://f/front.json", preview_url: "https://f/front.jpg", print: null },
           { side: "back", png_url: "https://f/back.png", json_url: "https://f/back.json" },
           { side: "left", png_url: "x" },
         ],
@@ -74,10 +74,17 @@ describe("toTrackingView", () => {
   it("shows the customer's designs by preview, falling back to the print image, and skips unknown sides", () => {
     const v = toTrackingView(order, jobs)
     expect(v.items[0].designs).toEqual([
-      { side: "front", image_url: "https://f/front.jpg" },
-      { side: "back", image_url: "https://f/back.png" },
+      { side: "front", image_url: "https://f/front.jpg", print: null },
+      { side: "back", image_url: "https://f/back.png", print: null },
     ])
     expect(v.items[0].garment).toEqual({ color_name: "Kem", size: "L" })
+  })
+
+  it("says where the print goes on the shirt", () => {
+    const placement = { print_size_mm: { width: 264, height: 336 }, top_offset_mm: 130, artwork_px: { width: 1, height: 1 } }
+    const designs = [{ side: "front", png_url: "https://f/a.png", placement }]
+    const v = toTrackingView({ ...order, items: [{ id: "li_9", title: "Tee", unit_price: 1, metadata: { designs } }] }, [])
+    expect(v.items[0].designs[0].print).toEqual({ side: "front", width_mm: 264, height_mm: 336, top_mm: 130 })
   })
 
   it("keeps print-shop material and internal fields out", () => {

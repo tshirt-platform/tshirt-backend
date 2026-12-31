@@ -47,7 +47,7 @@ const MESSAGES: [RegExp, string][] = [
 const translate = (detail: string) => MESSAGES.find(([pattern]) => pattern.test(detail))?.[1] ?? detail
 
 // The dashboard is served from the same origin as the API, so the session cookie applies
-async function call(path: string, init?: RequestInit): Promise<Response> {
+export async function call(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(path, { credentials: "include", ...init })
   if (!res.ok) {
     const body = await res.json().catch(() => null)
@@ -57,7 +57,7 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
   return res
 }
 
-const json = (method: string, body: unknown): RequestInit => ({
+export const json = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),

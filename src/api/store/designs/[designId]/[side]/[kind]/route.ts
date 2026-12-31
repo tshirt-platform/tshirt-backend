@@ -67,12 +67,12 @@ export async function PUT(req: MedusaRequest, res: MedusaResponse): Promise<void
 }
 
 /**
- * The editor scene comes back through here rather than from the bucket, so the
- * bucket needs no CORS rules. Only scenes are readable this way.
+ * The editor scene and the print file come back through here rather than from the bucket,
+ * so the bucket needs no CORS rules. Knowing the design's random id is what gives access.
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const ref = parseDesignFileRef(req.params)
-  if (!ref || ref.kind !== "json") {
+  if (!ref || (ref.kind !== "json" && ref.kind !== "png")) {
     res.status(404).json({ message: "Not found" })
     return
   }
@@ -83,7 +83,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
       res.status(404).json({ message: "Not found" })
       return
     }
-    res.setHeader("Content-Type", KINDS.json.contentType)
+    res.setHeader("Content-Type", KINDS[ref.kind].contentType)
     res.status(200).send(bytes)
   } catch (e) {
     console.error("[design-storage] read failed:", e)

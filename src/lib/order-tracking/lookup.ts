@@ -56,6 +56,14 @@ export interface JobInput {
   tracking_number?: string | null
 }
 
+/** Size and place of the print, for drawing it on a shirt */
+function printOf(placement: unknown, side: "front" | "back") {
+  const p = placement as { print_size_mm?: { width?: unknown; height?: unknown }; top_offset_mm?: unknown } | null | undefined
+  const [width, height, top] = [p?.print_size_mm?.width, p?.print_size_mm?.height, p?.top_offset_mm]
+  if (typeof width !== "number" || typeof height !== "number" || typeof top !== "number") return null
+  return { side, width_mm: width, height_mm: height, top_mm: top }
+}
+
 function designsOf(metadata: OrderItemInput["metadata"]) {
   const list = metadata && Array.isArray(metadata.designs) ? (metadata.designs as Record<string, unknown>[]) : []
   return list
@@ -63,6 +71,7 @@ function designsOf(metadata: OrderItemInput["metadata"]) {
     .map((d) => ({
       side: d.side as "front" | "back",
       image_url: typeof d.preview_url === "string" ? d.preview_url : (d.png_url as string),
+      print: printOf(d.placement, d.side as "front" | "back"),
     }))
 }
 

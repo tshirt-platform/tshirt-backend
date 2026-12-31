@@ -257,6 +257,11 @@ pending → processing → shipped → delivered
 | GET | `/admin/print-orders/:id` | Print job detail |
 | POST | `/admin/print-orders/:id` | Update status |
 | POST | `/admin/print-orders/:id/cancel` | Cancel job |
+| GET | `/admin/print-board` | Orders with their print jobs, searchable |
+| GET, POST | `/admin/print-board/:orderId` | One order; move all its jobs a step on, or cancel them |
+| PUT | `/admin/print-board/:orderId/tracking` | Correct the tracking number of a shipped order |
+
+The "Đơn in" page (`src/admin/routes/print-orders/`) and the "In áo" widget on an order use the print-board routes.
 
 ### Design Files
 The storefront saves designs through this service; it is the only place with bucket credentials.
@@ -264,7 +269,7 @@ The storefront saves designs through this service; it is the only place with buc
 | Method | Route | Action |
 |---|---|---|
 | PUT | `/store/designs/:designId/:side/:kind` | Upload `png`, `json` or `jpg` (raw body). Checks the id, side, size and file signature; names the file itself; returns `{ url }` |
-| GET | `/store/designs/:designId/:side/json` | Read an editor scene back (no bucket CORS needed) |
+| GET | `/store/designs/:designId/:side/json` or `/png` | Read an editor scene or a print file back (no bucket CORS needed) |
 
 - Files live at `designs/{designId}/{side}.{kind}` in S3 or R2 (`src/lib/design-storage`), or in `./static` in development
 - Admin downloads the print PNGs through the print package route → brings to print shop

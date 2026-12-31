@@ -9,6 +9,10 @@ export default defineMiddlewares({
       middlewares: [adminAuth],
     },
     {
+      matcher: "/admin/print-board*",
+      middlewares: [adminAuth],
+    },
+    {
       matcher: "/admin/mockups*",
       middlewares: [adminAuth],
     },
