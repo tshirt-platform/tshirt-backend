@@ -1,0 +1,120 @@
+import type { DesignSide, PrintJobStatus } from "@tshirt-platform/shared"
+import { deriveStatus, type JobRow } from "./board"
+
+export interface JobDetail extends JobRow {
+  order_item_id?: string | null
+  side?: DesignSide | null
+  preview_url?: string | null
+  garment_size?: string | null
+  color_name?: string | null
+}
+
+export interface OrderRow {
+  id: string
+  display_id: number
+  created_at: string | Date
+  status?: string | null
+  email?: string | null
+  currency_code: string
+  total?: number | null
+  items?: {
+    id: string
+    title: string
+    quantity?: number
+    detail?: { quantity?: number } | null
+    metadata?: Record<string, unknown> | null
+  }[] | null
+  shipping_address?: Partial<Record<
+    "first_name" | "last_name" | "phone" | "address_1" | "address_2" | "city" | "province", string | null
+  >> | null
+  payment_collections?: {
+    captured_amount?: number | null
+    payments?: { provider_id?: string | null }[] | null
+  }[] | null
+}
+
+export interface BoardJob {
+  id: string
+  order_item_id: string | null
+  side: DesignSide | null
+  status: PrintJobStatus
+  preview_url: string | null
+  tracking_number: string | null
+}
+
+export interface BoardItem {
+  id: string
+  title: string
+  quantity: number
+  size: string | null
+  color: string | null
+}
+
+export interface BoardOrder {
+  id: string
+  display_id: number
+  created_at: string
+  /** The Medusa order itself was cancelled, whatever its print jobs say */
+  order_canceled: boolean
+  status: PrintJobStatus
+  customer: { name: string; phone: string; address: string; email: string }
+  currency_code: string
+  total: number
+  /** What the courier still has to collect; null when nothing is left or it is paid another way */
+  cod_total: number | null
+  items: BoardItem[]
+  jobs: BoardJob[]
+}
+
+export function customerName(order: OrderRow): string {
+  const a = order.shipping_address
+  return [a?.first_name, a?.last_name].filter(Boolean).join(" ")
+}
+
+function codTotal(order: OrderRow, total: number): number | null {
+  const collections = order.payment_collections ?? []
+  const providers = collections.flatMap((c) => c.payments ?? []).map((p) => p.provider_id)
+  if (providers.some((p) => p && p !== "pp_system_default")) return null
+  const due = total - collections.reduce((sum, c) => sum + Number(c.captured_amount ?? 0), 0)
+  return due > 0 ? due : null
+}
+
+const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null)
+
+export function toBoardOrder(order: OrderRow, jobs: JobDetail[]): BoardOrder {
+  const total = Number(order.total ?? 0)
+  const a = order.shipping_address
+  // City and province hold the same name for Vietnamese addresses
+  const address = [...new Set([a?.address_1, a?.address_2, a?.city, a?.province].filter(Boolean))].join(", ")
+
+  return {
+    id: order.id,
+    display_id: order.display_id,
+    created_at: new Date(order.created_at).toISOString(),
+    order_canceled: order.status === "canceled",
+    status: deriveStatus(jobs),
+    customer: { name: customerName(order), phone: a?.phone ?? "", address, email: order.email ?? "" },
+    currency_code: order.currency_code,
+    total,
+    cod_total: codTotal(order, total),
+    items: (order.items ?? []).map((i) => {
+      const garment = i.metadata?.garment as Record<string, unknown> | null | undefined
+      const job = jobs.find((j) => j.order_item_id === i.id)
+      return {
+        id: i.id,
+        title: i.title,
+        quantity: i.quantity ?? i.detail?.quantity ?? 0,
+        size: job?.garment_size ?? text(garment?.size),
+        color: job?.color_name ?? text(garment?.color_name),
+      }
+    }),
+    jobs: jobs.map((j) => ({
+      id: j.id,
+      order_item_id: j.order_item_id ?? null,
+      side: j.side ?? null,
+      status: j.status,
+      preview_url: j.preview_url ?? null,
+      tracking_number: j.tracking_number ?? null,
+    })),
+  }
+}

@@ -1,0 +1,150 @@
+import { GET as list } from "../../../../../src/api/admin/print-board/route"
+import { GET as detail, POST } from "../../../../../src/api/admin/print-board/[orderId]/route"
+import { PUT } from "../../../../../src/api/admin/print-board/[orderId]/tracking/route"
+
+type Job = { id: string; order_id: string; status: string }
+
+const query = { graph: jest.fn() }
+const store = { listPrintJobs: jest.fn(), updatePrintJobs: jest.fn() }
+let jobs: Job[]
+
+const makeRes = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis() })
+const makeReq = (extra: object) => ({
+  query: {}, params: {}, body: {}, ...extra,
+  scope: { resolve: (key: string) => (key === "query" ? query : store) },
+})
+async function run(handler: typeof list, req: object) {
+  const res = makeRes()
+  await handler(makeReq(req) as never, res as never)
+  return { code: res.status.mock.calls[0]?.[0] ?? 200, body: res.json.mock.calls[0][0] }
+}
+
+beforeEach(() => {
+  jobs = [
+    { id: "pj_1", order_id: "order_01A", status: "pending" },
+    { id: "pj_2", order_id: "order_01A", status: "pending" },
+    { id: "pj_3", order_id: "order_01B", status: "processing" },
+    { id: "pj_4", order_id: "order_01C", status: "pending" },
+  ]
+  store.listPrintJobs.mockReset().mockImplementation(
+    async (f: { order_id?: string | string[] }, c: { skip?: number; take: number }) =>
+      jobs.filter((j) => !f.order_id || [f.order_id].flat().includes(j.order_id)).slice(c.skip ?? 0, (c.skip ?? 0) + c.take)
+  )
+  store.updatePrintJobs.mockReset().mockImplementation(async ({ selector, data }: { selector: { id: string[] }; data: object }) => {
+    for (const j of jobs) if (selector.id.includes(j.id)) Object.assign(j, data)
+  })
+  query.graph.mockReset().mockImplementation(async ({ filters }: { filters: { id: string[] } }) => ({
+    data: ["order_01A", "order_01B", "order_01C"].filter((id) => filters.id.includes(id)).map((id, i) => ({
+      id, display_id: i + 1, created_at: "2026-12-01", currency_code: "vnd", email: `${id}@example.com`,
+    })),
+  }))
+})
+
+describe("GET /admin/print-board", () => {
+  it("lists orders newest first with counts", async () => {
+    const { body } = await run(list, {})
+    expect(body.orders.map((o: { id: string }) => o.id)).toEqual(["order_01C", "order_01B", "order_01A"])
+    expect(body.orders[2].jobs).toHaveLength(2)
+    expect(body).toMatchObject({ count: 3, offset: 0, limit: 20, counts: { all: 3, pending: 2, processing: 1 } })
+  })
+
+  it("filters by status and pages, while the counts still cover every tab", async () => {
+    const { body } = await run(list, { query: { status: "pending", limit: "1", offset: "1" } })
+    expect(body.orders.map((o: { id: string }) => o.id)).toEqual(["order_01A"])
+    expect(body).toMatchObject({ count: 2, counts: { all: 3, processing: 1 } })
+  })
+
+  it("narrows orders and counts by a search", async () => {
+    const { body } = await run(list, { query: { q: "order_01b@" } })
+    expect(body).toMatchObject({ count: 1, counts: { all: 1, pending: 0, processing: 1 } })
+  })
+
+  it("reads past one batch of jobs, always with an explicit take", async () => {
+    jobs = Array.from({ length: 1100 }, (_, i) => ({ id: `pj_${i}`, order_id: "order_01A", status: i === 1099 ? "pending" : "shipped" }))
+    const { body } = await run(list, {})
+    expect(body.counts).toMatchObject({ all: 1, pending: 1 })
+    for (const [, config] of store.listPrintJobs.mock.calls) expect(config.take).toBeGreaterThan(15)
+  })
+
+  it("answers a bad filter with a 400 in Vietnamese", async () => {
+    expect(await run(list, { query: { status: "lost" } })).toEqual({ code: 400, body: { message: "Trạng thái không hợp lệ." } })
+    expect((await run(list, { query: { limit: "0" } })).code).toBe(400)
+    expect(store.listPrintJobs).not.toHaveBeenCalled()
+  })
+})
+
+describe("GET /admin/print-board/:orderId", () => {
+  it("returns the order, or a 404", async () => {
+    const found = await run(detail, { params: { orderId: "order_01A" } })
+    expect(found.body.order).toMatchObject({ id: "order_01A", status: "pending" })
+    expect((await run(detail, { params: { orderId: "order_x" } })).code).toBe(404)
+  })
+})
+
+describe("POST /admin/print-board/:orderId", () => {
+  const post = (orderId: string, body: unknown) => run(POST, { params: { orderId }, body })
+
+  it("moves both sides in one write and returns the new state", async () => {
+    const { code, body } = await post("order_01A", { status: "proof_approved" })
+    expect(code).toBe(200)
+    expect(body.order.status).toBe("proof_approved")
+    expect(store.updatePrintJobs).toHaveBeenCalledTimes(1)
+    expect(store.updatePrintJobs).toHaveBeenCalledWith({ selector: { id: ["pj_1", "pj_2"] }, data: { status: "proof_approved" } })
+  })
+
+  it("stores a trimmed tracking number, and none when it is left empty", async () => {
+    await post("order_01B", { status: "shipped", tracking_number: " GHN-1 ", notes: "Giao sáng" })
+    expect(store.updatePrintJobs.mock.calls[0][0].data).toEqual({ status: "shipped", tracking_number: "GHN-1", notes: "Giao sáng" })
+    jobs[2].status = "processing"
+    await post("order_01B", { status: "shipped", tracking_number: "  " })
+    expect(store.updatePrintJobs.mock.calls[1][0].data).toEqual({ status: "shipped" })
+  })
+
+  it("writes nothing when the step is refused", async () => {
+    jobs[1].status = "shipped"
+    const cancel = await post("order_01A", { status: "cancelled" })
+    const skip = await post("order_01C", { status: "delivered" })
+    expect([cancel.code, skip.code]).toEqual([400, 400])
+    expect(cancel.body.message).toContain("không huỷ được")
+    expect(store.updatePrintJobs).not.toHaveBeenCalled()
+  })
+
+  it("rejects bad input and an order without print jobs", async () => {
+    for (const body of [undefined, {}, { status: "lost" }, { status: "shipped", tracking_number: "x".repeat(65) }, { status: "shipped", tracking_number: 5 }]) {
+      const res = await post("order_01A", body)
+      expect(res.code).toBe(400)
+      expect(res.body.message).toMatch(/không hợp lệ|tối đa/)
+    }
+    expect((await post("order_none", { status: "proof_approved" })).code).toBe(404)
+    expect(store.updatePrintJobs).not.toHaveBeenCalled()
+  })
+})
+
+describe("PUT /admin/print-board/:orderId/tracking", () => {
+  const put = (orderId: string, body: unknown) => run(PUT, { params: { orderId }, body })
+
+  it("changes only the number, and only on shipped jobs", async () => {
+    jobs[0].status = "shipped"
+    const { code, body } = await put("order_01A", { tracking_number: " GHN-2 " })
+    expect(code).toBe(200)
+    expect(store.updatePrintJobs.mock.calls).toEqual([[{ selector: { id: ["pj_1"] }, data: { tracking_number: "GHN-2" } }]])
+    expect(body.order.jobs.map((j: { tracking_number: string | null }) => j.tracking_number)).toEqual(["GHN-2", null])
+  })
+
+  it("clears the number when it is empty", async () => {
+    jobs[2].status = "shipped"
+    await put("order_01B", { tracking_number: "" })
+    expect(store.updatePrintJobs.mock.calls[0][0].data).toEqual({ tracking_number: null })
+  })
+
+  it("refuses when nothing is shipped, on bad input and for an unknown order", async () => {
+    jobs[3].status = "delivered"
+    expect((await put("order_01B", { tracking_number: "X" })).body.message).toContain("đang giao")
+    expect((await put("order_01C", { tracking_number: "X" })).code).toBe(400)
+    for (const body of [undefined, {}, { tracking_number: null }, { tracking_number: "x".repeat(65) }]) {
+      expect((await put("order_01B", body)).code).toBe(400)
+    }
+    expect((await put("order_none", { tracking_number: "X" })).code).toBe(404)
+    expect(store.updatePrintJobs).not.toHaveBeenCalled()
+  })
+})

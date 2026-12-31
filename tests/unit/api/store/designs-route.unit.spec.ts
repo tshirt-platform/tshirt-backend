@@ -107,9 +107,19 @@ describe("GET /store/designs/:designId/:side/:kind", () => {
     expect(res.status).toHaveBeenCalledWith(200)
   })
 
-  it("does not serve images or unknown scenes through this route", async () => {
+  it("returns the print file, which the store shrinks for its 3D scene", async () => {
+    storage.get.mockResolvedValue(Buffer.from("png"))
     const res = makeRes()
-    await GET({ params } as never, res as never)
+    await GET({ params: { ...params, kind: "png" } } as never, res as never)
+
+    expect(storage.get).toHaveBeenCalledWith("designs/ece4b0c2-b387/front.png")
+    expect(res.setHeader).toHaveBeenCalledWith("Content-Type", "image/png")
+    expect(res.status).toHaveBeenCalledWith(200)
+  })
+
+  it("does not serve previews or unknown scenes through this route", async () => {
+    const res = makeRes()
+    await GET({ params: { ...params, kind: "jpg" } } as never, res as never)
     expect(res.status).toHaveBeenCalledWith(404)
     expect(storage.get).not.toHaveBeenCalled()
 
