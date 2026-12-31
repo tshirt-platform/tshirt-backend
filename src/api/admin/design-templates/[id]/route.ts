@@ -17,7 +17,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   if (!current) return notFound(res)
   try {
     const { lines: _lines, picture_key: _picture, thumb_key: _thumb, ...about } = body.data
-    const content = await contentChange(current.kind, body.data)
+    const content = await contentChange(current.kind, body.data, current.cloth)
     const row = await templates.updateDesignTemplates({ id: current.id, ...about, ...content })
     res.json({ design_template: forAdmin(row) })
   } catch (e) {

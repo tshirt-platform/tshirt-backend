@@ -1,6 +1,6 @@
 import { DEFAULT_GARMENT_COLORS, type GarmentColor, type ShirtType } from "@tshirt-platform/shared"
-import { LINE_RANGES } from "../../lib/design-templates/lines"
-import type { Template, TemplateLine } from "./templates"
+import { FIRST_LINE, isBlank, type DraftLine } from "./template-lines"
+import type { Template } from "./templates"
 
 /** What the editor starts from: a template to change, one to copy, or nothing yet */
 export type Start = { mode: "edit" | "copy"; template: Template } | { mode: "new"; kind: Template["kind"] }
@@ -13,10 +13,8 @@ export type Draft = {
   limited: boolean
   product_types: ShirtType[]
   product_ids: string[]
-  lines: TemplateLine[]
+  lines: DraftLine[]
 }
-
-const FIRST_LINE: TemplateLine = { text: "CHỮ CỦA BẠN", font: "Áp phích", color: "ink", width: 640, y: 300, maxHeight: 200 }
 
 export function draftOf(start: Start): Draft {
   if (start.mode === "new") {
@@ -33,39 +31,6 @@ export function draftOf(start: Start): Draft {
     lines: t.lines ?? [],
   }
 }
-
-const within = (field: keyof typeof LINE_RANGES, value: number) =>
-  Math.round(Math.min(LINE_RANGES[field][1], Math.max(LINE_RANGES[field][0], value)))
-
-/** Room for an accent the old words did not have */
-const HEADROOM = 1.08
-
-/**
- * Other words in the place of the old ones. A line is as wide as it was set, so a shorter word would grow over
- * its neighbours: from the first change on it may not get higher than the old words were
- */
-export function withWords(line: TemplateLine, text: string, height: number | undefined): TemplateLine {
-  if (line.maxHeight !== undefined || !height) return { ...line, text }
-  return { ...line, text, maxHeight: within("maxHeight", height * HEADROOM) }
-}
-
-/** Wider or narrower, with the height it may reach in step */
-export function withSize(line: TemplateLine, width: number): TemplateLine {
-  const { maxHeight } = line
-  return { ...line, width, ...(maxHeight === undefined ? {} : { maxHeight: within("maxHeight", (maxHeight * width) / line.width) }) }
-}
-
-/** One more line under the lowest one, in its style */
-export function addedLine(lines: TemplateLine[]): TemplateLine {
-  const last = lines.reduce<TemplateLine | null>((low, l) => (!low || l.y > low.y ? l : low), null) ?? FIRST_LINE
-  return { ...last, text: "DÒNG MỚI", width: 420, maxHeight: 90, y: within("y", last.y + 130) }
-}
-
-/** Top to bottom, as they are read on the shirt. The list itself is in the order they are painted */
-export const readingOrder = (lines: TemplateLine[]): number[] =>
-  lines.map((_, i) => i).sort((a, b) => lines[a].y - lines[b].y)
-
-export const isBlank = (line: TemplateLine) => line.text.trim() === ""
 
 /** Why it cannot be saved yet, or null */
 export function draftProblem(draft: Draft, kind: Template["kind"], hasPicture: boolean): string | null {

@@ -72,6 +72,10 @@ describe("saving a template", () => {
     expect(templates.updateDesignTemplates).toHaveBeenLastCalledWith({ id: "dtpl_1", is_visible: false })
     await call(change, { params: { id: "dtpl_1" }, body: { lines: [line] } })
     expect(templates.updateDesignTemplates).toHaveBeenLastCalledWith({ id: "dtpl_1", lines: [line], thumb_key: null })
+    await call(change, { params: { id: "dtpl_1" }, body: { name: "Khác", cloth: "Đỏ" } })
+    expect(templates.updateDesignTemplates).toHaveBeenLastCalledWith({ id: "dtpl_1", name: "Khác", cloth: "Đỏ" })
+    await call(change, { params: { id: "dtpl_1" }, body: { cloth: "Đen" } })
+    expect(templates.updateDesignTemplates).toHaveBeenLastCalledWith({ id: "dtpl_1", cloth: "Đen", thumb_key: null })
   })
 
   it("says so when the template is gone", async () => {

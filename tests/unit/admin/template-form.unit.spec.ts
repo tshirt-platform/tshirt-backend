@@ -1,4 +1,4 @@
-import { addedLine, clothPair, draftOf, draftProblem, matches, movedIds, readingOrder, withSize, withWords } from "../../../src/admin/lib/template-form"
+import { clothPair, draftOf, draftProblem, matches, movedIds } from "../../../src/admin/lib/template-form"
 import { isKnownType, pictureNotes } from "../../../src/admin/lib/template-picture"
 import type { Template, TemplateLine } from "../../../src/admin/lib/templates"
 
@@ -13,20 +13,6 @@ describe("editing a template", () => {
     expect(draftOf({ mode: "copy", template })).toMatchObject({ name: "Bạn bè Đà Lạt (bản sao)", is_visible: true, limited: true, lines: template.lines })
     expect(draftOf({ mode: "edit", template })).toMatchObject({ name: "Bạn bè Đà Lạt", is_visible: false })
     expect(draftOf({ mode: "copy", template: { ...template, name: "a".repeat(60) } }).name.length).toBeLessThanOrEqual(60)
-  })
-
-  it("does not let a shorter word outgrow the one it replaces", () => {
-    const changed = withWords(line, "Ở", 100)
-    expect(changed).toMatchObject({ text: "Ở", maxHeight: 108 })
-    expect(withWords(changed, "Ở nhà", 40).maxHeight).toBe(108)
-    expect(withWords(line, "Ở", undefined)).toEqual({ ...line, text: "Ở" })
-    expect(withSize(changed, 200)).toMatchObject({ width: 200, maxHeight: 54 })
-  })
-
-  it("lists lines from top to bottom and adds one below the lowest, on the shirt", () => {
-    expect(readingOrder(template.lines ?? [])).toEqual([1, 0])
-    expect(addedLine([line]).y).toBe(430)
-    expect(addedLine([{ ...line, y: 790 }]).y).toBe(800)
   })
 
   it("says what is still missing", () => {

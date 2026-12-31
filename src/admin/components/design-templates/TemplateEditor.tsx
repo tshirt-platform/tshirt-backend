@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { Button, FocusModal, usePrompt } from "@medusajs/ui"
 import type { GarmentColor } from "@tshirt-platform/shared"
-import { clothPair, draftOf, readingOrder, type Draft, type Start } from "../../lib/template-form"
+import { clothPair, draftOf, type Draft, type Start } from "../../lib/template-form"
+import { measured, readingOrder } from "../../lib/template-lines"
 import type { ReadyPicture } from "../../lib/template-picture"
 import { clothOf, MAX_PRODUCTS, pictureUrl, type ProductChoice } from "../../lib/templates"
 import { AboutFields } from "./AboutFields"
@@ -42,6 +43,12 @@ export function TemplateEditor({ start, origins, colors, products, onClose, onSa
     if (picture) URL.revokeObjectURL(picture.url)
   }, [picture])
 
+  // Words changed before the store could say how high the old ones were
+  const { heightOf, finalLines, toPicture } = preview
+  useEffect(() => {
+    setDraft((d) => (d.lines.some((l) => l.original && heightOf(l)) ? { ...d, lines: d.lines.map((l) => measured(l, heightOf(l))) } : d))
+  }, [heightOf])
+
   const change = (part: Partial<Draft>) => setDraft((d) => ({ ...d, ...part }))
 
   async function close() {
@@ -57,7 +64,7 @@ export function TemplateEditor({ start, origins, colors, products, onClose, onSa
   }
 
   const all = products.length > 0 && products.length < MAX_PRODUCTS ? products : null
-  const submit = () => void save({ start, kind, draft, picture, cloth, products: all, toPicture: preview.toPicture })
+  const submit = () => void save({ start, kind, draft, picture, cloth, products: all, finalLines, toPicture })
 
   return (
     <FocusModal open onOpenChange={(open) => !open && void close()}>
@@ -82,7 +89,7 @@ export function TemplateEditor({ start, origins, colors, products, onClose, onSa
               {kind === "text" ? (
                 <LinesEditor
                   lines={draft.lines}
-                  heights={preview.heights}
+                  heightOf={preview.heightOf}
                   autoFocus={start.mode !== "edit"}
                   order={order}
                   onOrder={setOrder}

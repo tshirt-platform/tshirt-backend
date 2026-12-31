@@ -1,6 +1,7 @@
+import { draw, encode, encodeWithin, MAX_BYTES } from "./template-encode"
+
 /** Larger pictures are made smaller before they are sent: this is 38 cm at 300 dots per inch */
 const LONGEST = 4500
-const MAX_BYTES = 10 * 1024 * 1024
 const THUMB = 400
 /** Below this many dots per inch a print looks soft */
 const SHARP_DPI = 150
@@ -33,24 +34,6 @@ export function isKnownType(b: Uint8Array): boolean {
   return text.startsWith("\u0089PNG") || (text.startsWith("RIFF") && text.endsWith("WEBP")) || (b[0] === 0xff && b[1] === 0xd8)
 }
 
-function draw(source: CanvasImageSource, width: number, height: number): HTMLCanvasElement {
-  const canvas = document.createElement("canvas")
-  canvas.width = Math.max(1, Math.round(width))
-  canvas.height = Math.max(1, Math.round(height))
-  const pen = canvas.getContext("2d", { willReadFrequently: true })
-  if (!pen) throw new Error("Trình duyệt không xử lý được ảnh này.")
-  pen.imageSmoothingQuality = "high"
-  pen.drawImage(source, 0, 0, canvas.width, canvas.height)
-  return canvas
-}
-
-/** WebP where the browser can write it, PNG elsewhere: both keep a clear background */
-async function encode(canvas: HTMLCanvasElement): Promise<Blob> {
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/webp", 0.95))
-  if (!blob) throw new Error("Trình duyệt không xử lý được ảnh này.")
-  return blob
-}
-
 function hasClearPixels(canvas: HTMLCanvasElement): boolean {
   const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height)
   let clear = 0
@@ -74,10 +57,9 @@ export async function readyPicture(file: File): Promise<ReadyPicture> {
     const share = Math.min(1, LONGEST / Math.max(facts.width, facts.height))
     const known = isKnownType(new Uint8Array(await file.slice(0, 12).arrayBuffer()))
     const sends = known && share === 1 && file.size <= MAX_BYTES
-    const canvas = sends ? null : draw(bitmap, facts.width * share, facts.height * share)
-    const full = canvas ? await encode(canvas) : file
-    if (full.size > MAX_BYTES) throw new Error("Ảnh nặng quá, thu nhỏ rồi vẫn hơn 10 MB. Hãy dùng ảnh nhẹ hơn.")
-    const size = canvas ? { width: canvas.width, height: canvas.height } : {}
+    const made = sends ? null : await encodeWithin(draw(bitmap, facts.width * share, facts.height * share))
+    const full = made?.blob ?? file
+    const size = made && { width: made.width, height: made.height }
     return { ...facts, ...size, full, thumb: await encode(small), url: URL.createObjectURL(full) }
   } finally {
     bitmap.close()

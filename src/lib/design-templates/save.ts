@@ -16,11 +16,11 @@ async function pictureFields(key: string): Promise<Pick<Content, "picture_key" |
   return { picture_key: key, picture_width: info.width, picture_height: info.height }
 }
 
-/** The part of a template that is drawn, checked against its kind */
-export async function contentChange(kind: DesignTemplateRow["kind"], fields: TemplateFields): Promise<Partial<Content>> {
+/** The part of a template that is drawn, checked against its kind. `cloth` is the one it has now */
+export async function contentChange(kind: DesignTemplateRow["kind"], fields: TemplateFields, cloth?: string): Promise<Partial<Content>> {
   const { lines, picture_key, thumb_key } = fields
   if (kind === "text" ? picture_key : lines) throw new TemplateProblem("Nội dung không hợp với loại mẫu.")
-  const drawn = lines !== undefined || picture_key !== undefined || (kind === "text" && fields.cloth !== undefined)
+  const drawn = lines !== undefined || picture_key !== undefined || (kind === "text" && fields.cloth !== undefined && fields.cloth !== cloth)
   return {
     ...(lines ? { lines: lines as unknown as DesignTemplateData["lines"] } : {}),
     ...(picture_key ? await pictureFields(picture_key) : {}),

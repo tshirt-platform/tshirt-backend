@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { toast } from "@medusajs/ui"
 import type { GarmentColor } from "@tshirt-platform/shared"
-import { draftProblem, type Draft, type Start } from "../../lib/template-form"
+import { draftOf, draftProblem, type Draft, type Start } from "../../lib/template-form"
+import { looksDifferent, type DraftLine } from "../../lib/template-lines"
 import type { ReadyPicture } from "../../lib/template-picture"
 import { changeTemplate, createTemplate, uploadPicture, type ProductChoice, type TemplateBody, type TemplateLine } from "../../lib/templates"
 
@@ -13,12 +14,15 @@ type Work = {
   cloth: GarmentColor
   /** Null while they are not all known, when a missing one may just not have been loaded */
   products: ProductChoice[] | null
+  finalLines: (lines: DraftLine[]) => Promise<TemplateLine[]>
   toPicture: (lines: TemplateLine[], cloth: GarmentColor) => Promise<Blob | null>
 }
 
-async function content({ kind, draft, picture, cloth, toPicture }: Work): Promise<Partial<TemplateBody>> {
+async function content({ start, kind, draft, picture, cloth, finalLines, toPicture }: Work): Promise<Partial<TemplateBody>> {
   if (kind === "text") {
-    const lines = draft.lines.map((l) => ({ ...l, text: l.text.trim() }))
+    // Its small picture is still right, and there may be no store to make another
+    if (start.mode === "edit" && start.template.thumb_version && !looksDifferent(draft, draftOf(start))) return {}
+    const lines = await finalLines(draft.lines)
     const small = await toPicture(lines, cloth)
     // The words matter more than their little picture in the admin list
     return { lines, thumb_key: small && (await uploadPicture(small, "thumb").catch(() => null)) }

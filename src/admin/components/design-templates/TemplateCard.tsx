@@ -2,7 +2,7 @@ import { ArrowDownMini, ArrowUpMini, EllipsisHorizontal, Eye, EyeSlash, PencilSq
 import { Badge, Button, DropdownMenu, IconButton, Text } from "@medusajs/ui"
 import type { GarmentColor } from "@tshirt-platform/shared"
 import { SHIRT_TYPE_LABEL } from "../../lib/shirt-type"
-import { readingOrder } from "../../lib/template-form"
+import { readingOrder } from "../../lib/template-lines"
 import { clothOf, thumbUrl, type ProductChoice, type Template } from "../../lib/templates"
 
 type Props = {

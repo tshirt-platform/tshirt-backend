@@ -1,18 +1,18 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Adjustments, Trash } from "@medusajs/icons"
 import { Button, IconButton, Input, Label, Select } from "@medusajs/ui"
 import { LINE_RANGES, MAX_LINE_LENGTH, TEMPLATE_FONTS } from "../../../lib/design-templates/lines"
-import { withSize, withWords } from "../../lib/template-form"
+import { sized, withWords, type DraftLine, type Sizing } from "../../lib/template-lines"
 import type { TemplateLine } from "../../lib/templates"
 import { ColorField, Slider } from "./fields"
 
 type Props = {
-  line: TemplateLine
+  line: DraftLine
   number: number
   /** How high it is drawn now, when the preview has said so */
   height: number | undefined
   autoFocus: boolean
-  onChange: (line: TemplateLine) => void
+  onChange: (line: DraftLine) => void
   onRemove: (() => void) | null
 }
 
@@ -23,7 +23,12 @@ const tilt = (v: number) => (v === 0 ? "Thẳng" : `${v > 0 ? "Phải" : "Trái"
 /** One line of a lettering template: its words in plain view, the rest behind a button */
 export function LineEditor({ line, number, height, autoFocus, onChange, onRemove }: Props) {
   const [open, setOpen] = useState(false)
+  const sizing = useRef<Sizing | null>(null)
   const set = (change: Partial<TemplateLine>) => onChange({ ...line, ...change })
+  const resize = (width: number) => {
+    sizing.current = sized(line, width, sizing.current)
+    onChange(sizing.current.made)
+  }
   const slider = (field: "curve" | "spacing" | "y" | "x" | "angle") => ({
     value: line[field] ?? 0,
     min: LINE_RANGES[field][0],
@@ -65,7 +70,7 @@ export function LineEditor({ line, number, height, autoFocus, onChange, onRemove
           <ColorField label="Đổ bóng" optional value={line.block} onChange={(block) => set({ block })} />
           <ColorField label="Dải nền phía sau" optional value={line.band} onChange={(band) => set({ band })} />
           <div className="flex flex-col">
-            <Slider label="Cỡ" shown={`${Math.round(line.width / 8)}% khổ in`} value={line.width} min={LINE_RANGES.width[0]} max={LINE_RANGES.width[1]} step={5} onChange={(v) => onChange(withSize(line, v))} />
+            <Slider label="Cỡ" shown={`${Math.round(line.width / 8)}% khổ in`} value={line.width} min={LINE_RANGES.width[0]} max={LINE_RANGES.width[1]} step={5} onChange={resize} />
             <Slider label="Lên, xuống" shown={`${Math.round(line.y / 8)}% từ trên`} step={2} {...slider("y")} />
             <Slider label="Trái, phải" shown={sideways(line.x ?? 0)} step={8} {...slider("x")} />
             <Slider label="Nghiêng" shown={tilt(line.angle ?? 0)} step={1} {...slider("angle")} />
