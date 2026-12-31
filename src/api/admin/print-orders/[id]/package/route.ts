@@ -1,26 +1,20 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { DisallowedFileUrlError, fetchDesignFile } from "../../../../../modules/print-order/file-fetch"
+import { itemNumber } from "../../../../../modules/print-order/file-names"
+import { loadOrderContext } from "../../../../../modules/print-order/order-context"
 import { buildPrintPackage } from "../../../../../modules/print-order/print-package"
-import { itemNumber } from "../../../../../modules/print-order/print-spec"
+import { requestPrintFiles } from "../../../../../modules/print-order/render-files"
+import { packageQuerySchema } from "../../validators"
 
-async function resolveOrderNo(req: MedusaRequest, orderId: string): Promise<string> {
-  try {
-    const query = req.scope.resolve("query")
-    const { data } = await query.graph({
-      entity: "order",
-      fields: ["display_id"],
-      filters: { id: orderId },
-    })
-    const displayId = data?.[0]?.display_id
-    return displayId != null ? String(displayId) : orderId
-  } catch {
-    return orderId
-  }
-}
-
-// Download everything a print shop needs for one printed side as a single zip
+// Download everything a print shop needs for one printed side as a single zip.
+// ?method= makes the files for another way of printing than the order was placed for
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const { id } = req.params
+  const query = packageQuerySchema.safeParse(req.query ?? {})
+  if (!query.success) {
+    res.status(400).json({ message: query.error.issues[0].message })
+    return
+  }
   const printOrderService = req.scope.resolve("printOrder")
 
   let job
@@ -32,17 +26,25 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
 
   try {
-    const siblings = await printOrderService.getByOrderId(job.order_id)
+    const [siblings, context] = await Promise.all([
+      printOrderService.getByOrderId(job.order_id),
+      loadOrderContext(req.scope.resolve("query"), job),
+    ])
     const pkg = await buildPrintPackage({
-      orderNo: await resolveOrderNo(req, job.order_id),
+      context,
       itemNo: itemNumber(siblings, job),
       job,
+      method: query.data.method,
       fetchFile: (url) => fetchDesignFile(url),
+      renderFiles: requestPrintFiles,
+      logger: req.scope.resolve("logger"),
     })
 
     res.setHeader("Content-Type", "application/zip")
     res.setHeader("Content-Disposition", `attachment; filename="${pkg.fileName}"`)
-    res.setHeader("X-Package-Warnings", String(pkg.warnings.length))
+    res.setHeader("X-Package-Warnings", String(pkg.warningCount))
+    // "original" when the render service could not make the print files
+    res.setHeader("X-Package-Files", pkg.processed ? "processed" : "original")
     res.status(200).send(Buffer.from(pkg.bytes))
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

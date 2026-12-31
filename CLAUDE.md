@@ -257,6 +257,7 @@ pending → processing → shipped → delivered
 | GET | `/admin/print-orders/:id` | Print job detail |
 | POST | `/admin/print-orders/:id` | Update status |
 | POST | `/admin/print-orders/:id/cancel` | Cancel job |
+| GET | `/admin/print-orders/:id/package?method=` | Zip for the print shop. `method` (dtf, dtg, screen, sublimation, vinyl) overrides the ordered one |
 | GET | `/admin/print-board` | Orders with their print jobs, searchable |
 | GET, POST | `/admin/print-board/:orderId` | One order; move all its jobs a step on, or cancel them |
 | PUT | `/admin/print-board/:orderId/tracking` | Correct the tracking number of a shipped order |
@@ -272,7 +273,10 @@ The storefront saves designs through this service; it is the only place with buc
 | GET | `/store/designs/:designId/:side/json` or `/png` | Read an editor scene or a print file back (no bucket CORS needed) |
 
 - Files live at `designs/{designId}/{side}.{kind}` in S3 or R2 (`src/lib/design-storage`), or in `./static` in development
-- Admin downloads the print PNGs through the print package route → brings to print shop
+- Admin downloads the print package → brings to print shop. `src/modules/print-order/`: `print-plan.ts` decides method, white
+  layer and limits; tshirt-render (`POST /print-files`) makes the files and measures the ink; `work-order*.ts` draws the A4 page
+- Sizes and positions given to the shop are those of the ink. The frame in `placement` is only the area a customer could
+  design in: never present it as the print size. Without the renderer the package holds the original file and no size
 - Limits: png 80 MB, jpg 10 MB, json 5 MB
 - Not yet done: rate limiting the upload route, and clearing files of designs that never became an order
 

@@ -1,0 +1,85 @@
+import type { PrintFilesWarning, PrintMethod } from "@tshirt-platform/shared"
+import { METHOD_LABEL } from "../../lib/print-board/labels"
+
+type OwnCode =
+  | "not_processed"
+  | "no_placement"
+  | "no_collar"
+  | "no_size"
+  | "no_color"
+  | "underbase_unknown"
+  | "no_proof"
+
+export type WarningCode = PrintFilesWarning["code"] | OwnCode
+
+export type SpecWarning = {
+  code: WarningCode
+  value: number | null
+  /** What is wrong, then what to do about it, in Vietnamese for the shop */
+  problem: string
+  action: string
+}
+
+export type WarningContext = { method: PrintMethod; minLineMm: number; maxColors: number | null }
+
+export const decimal = (v: number): string => String(Math.round(v * 10) / 10).replace(".", ",")
+
+const SOFT_EDGE_ACTION: Record<PrintMethod, string> = {
+  dtf: "In thử 1 cái. Viền bị cứng hoặc lộ trắng thì báo cửa hàng sửa hình, hoặc nhờ cửa hàng gửi file kiểu In DTG.",
+  dtg: "In thử 1 cái và so với ảnh mẫu.",
+  screen: "Phải tạo hạt tram cho các chỗ mờ trước khi chụp khuôn. Không làm được thì nhờ cửa hàng gửi file kiểu In DTF hoặc In DTG.",
+  sublimation: "In thử 1 cái và so với ảnh mẫu.",
+  vinyl: "Decal không cắt được chỗ mờ. Báo cửa hàng sửa hình, hoặc nhờ cửa hàng gửi file kiểu In DTF.",
+}
+
+export function describeWarning(code: WarningCode, value: number | null, ctx: WarningContext): SpecWarning {
+  const method = METHOD_LABEL[ctx.method]
+  const text = (problem: string, action: string): SpecWarning => ({ code, value, problem, action })
+
+  switch (code) {
+    case "empty":
+      return text("File thiết kế trống, không có hình nào để in.", "Không in. Báo cửa hàng hỏi lại khách.")
+    case "thin_lines":
+      return text(
+        `Có nét ${value === null ? "rất mảnh" : `chỉ mảnh ${decimal(value)} mm`}, trong khi ${method} cần nét từ ${decimal(ctx.minLineMm)} mm trở lên.`,
+        "In thử 1 cái. Nét bị đứt hoặc bong thì báo cửa hàng nhờ khách làm nét đậm hơn."
+      )
+    case "soft_edges":
+      return text("Hình có chỗ mờ dần hoặc trong mờ (bóng đổ, viền nhoè).", SOFT_EDGE_ACTION[ctx.method])
+    case "too_many_colors":
+      return text(
+        `Hình có ${value === null ? "nhiều màu" : `${decimal(value)} màu`}${ctx.maxColors === null ? "" : `, mức tối đa là ${ctx.maxColors} màu`}.`,
+        "So file ghép màu với ảnh mẫu. Màu lệch nhiều thì nhờ cửa hàng gửi file kiểu In DTF."
+      )
+    case "dark_garment":
+      return text(
+        `Vải có màu mà ${method} không có mực trắng: hình sẽ chìm hoặc sai màu.`,
+        "Đừng in kiểu này. Nhờ cửa hàng gửi file kiểu In DTF, hoặc hỏi khách đổi sang áo trắng."
+      )
+    case "size_mismatch":
+      return text(
+        "File của khách không khớp với khung in đã lưu trong đơn, nên kích thước ghi ở đây có thể sai.",
+        "Hỏi cửa hàng kích thước đúng trước khi in."
+      )
+    case "not_processed":
+      return text(
+        "Máy chủ xử lý file in không chạy được, nên gói này chỉ có file gốc của khách và chưa đo được cỡ hình.",
+        "Cửa hàng chờ ít phút rồi tải lại gói này. Đừng tự đoán kích thước để in."
+      )
+    case "no_placement":
+      return text("Đơn này không lưu kích thước và vị trí in.", "Hỏi cửa hàng hình rộng bao nhiêu cm và đặt ở đâu.")
+    case "no_collar":
+      return text(
+        "Không biết cổ áo sâu bao nhiêu, nên vị trí được đo từ điểm cao nhất của vai (chỗ vai giáp cổ).",
+        "Trải phẳng áo, đo từ điểm đó thẳng xuống."
+      )
+    case "no_size":
+      return text("Đơn không ghi size áo.", "Hỏi cửa hàng trước khi lấy áo.")
+    case "no_color":
+      return text("Đơn không ghi màu áo.", "Hỏi cửa hàng trước khi lấy áo.")
+    case "underbase_unknown":
+      return text("Đơn không ghi áo này có cần lót trắng không.", "Áo trắng thì bỏ lớp lót; áo màu khác thì in cả lớp lót.")
+    case "no_proof":
+      return text("Không có ảnh mẫu để đối chiếu.", "Mở file in để xem hình. Không chắc thì hỏi cửa hàng.")
+  }
+}

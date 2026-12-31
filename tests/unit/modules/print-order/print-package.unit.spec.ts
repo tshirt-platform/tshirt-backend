@@ -1,81 +1,66 @@
-import { strFromU8, unzipSync } from "fflate"
+import { strFromU8, strToU8, unzipSync } from "fflate"
 import { buildPrintPackage } from "../../../../src/modules/print-order/print-package"
-import type { JobForSpec } from "../../../../src/modules/print-order/print-spec"
+import { readPrintFiles } from "../../../../src/modules/print-order/render-files"
+import { job, renderZip, report } from "./fixtures"
 
-const job: JobForSpec = {
-  id: "pj_1",
-  order_id: "order_1",
-  side: "back",
-  quantity: 1,
-  garment_size: "M",
-  color_name: "Đen",
-  supplier_color_code: null,
-  needs_underbase: true,
-  placement: {
-    side: "back",
-    print_size_mm: { width: 264, height: 336 },
-    artwork_px: { width: 3118, height: 3969 },
-    dpi: 300,
-    reference: "HPS",
-    top_offset_mm: 75,
-    horizontal_offset_mm: 0,
-  },
-  design_png_url: "https://cdn/x/back.png",
-  preview_url: "https://cdn/x/back.jpg",
-}
+const context = { orderNo: "1001", title: "T-shirt Basic", config: null }
+const fetchFile = jest.fn(async (url: string) => strToU8(`bytes of ${url}`))
+const renderFiles = jest.fn(async () => readPrintFiles(renderZip()))
+const build = (over: Partial<Parameters<typeof buildPrintPackage>[0]> = {}) =>
+  buildPrintPackage({ context, itemNo: 1, job, fetchFile, renderFiles, ...over })
 
-const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3])
-const JPG = new Uint8Array([255, 216, 255, 9, 9])
+beforeEach(() => jest.clearAllMocks())
 
 describe("buildPrintPackage", () => {
-  it("bundles artwork, proof, spec and work order under the naming standard", async () => {
-    const fetchFile = jest.fn(async (url: string) => (url.endsWith(".png") ? PNG : JPG))
-    const pkg = await buildPrintPackage({ orderNo: "1001", itemNo: 2, job, fetchFile })
-
-    expect(pkg.fileName).toBe("order_1001-item2-back.zip")
-    expect(pkg.warnings).toEqual([])
-
+  it("holds the print files, the proof, the spec and the work order", async () => {
+    const pkg = await build()
     const files = unzipSync(pkg.bytes)
-    expect(Object.keys(files).sort()).toEqual(
-      ["1001-2-M-DEN-back.png", "proof-back.jpg", "spec.json", "workorder.html"].sort()
-    )
-    expect(Array.from(files["1001-2-M-DEN-back.png"])).toEqual(Array.from(PNG))
-    expect(Array.from(files["proof-back.jpg"])).toEqual(Array.from(JPG))
-
-    const spec = JSON.parse(strFromU8(files["spec.json"]))
-    expect(spec.prints[0].artwork_file).toBe("1001-2-M-DEN-back.png")
-    expect(spec.prints[0].placement.top_offset_mm).toBe(75)
-    expect(strFromU8(files["workorder.html"])).toContain("Đơn 1001")
+    expect(pkg).toMatchObject({ fileName: "order_1001-item1-front-dtg.zip", warningCount: 0, processed: true })
+    expect(Object.keys(files).sort()).toEqual(["1001-1-L-BLK01-front.png", "proof-front.jpg", "spec.json", "workorder.html"])
+    expect(strFromU8(files["1001-1-L-BLK01-front.png"])).toBe("INK")
+    expect(JSON.parse(strFromU8(files["spec.json"])).prints[0].print_size_mm).toEqual({ width: 150, height: 68 })
   })
 
-  it("fails when the artwork cannot be fetched", async () => {
-    const fetchFile = jest.fn(async () => {
-      throw new Error("404")
+  it("asks the renderer for what the order and the chosen method need", async () => {
+    const pkg = await build({ method: "vinyl" })
+    expect(pkg.fileName).toBe("order_1001-item1-front-vinyl.zip")
+    expect(renderFiles).toHaveBeenCalledWith(expect.any(Uint8Array), {
+      method: "vinyl", dpi: 300, frame_mm: { width: 350, height: 500 }, garment_hex: "#1A1A1A", underbase: false,
+      min_line_mm: 1.5, max_colors: 3, name: "1001-1-L-BLK01-front",
     })
-    await expect(buildPrintPackage({ orderNo: "1", itemNo: 1, job, fetchFile })).rejects.toThrow("404")
   })
 
-  it("still ships the package when only the proof is missing, and says so", async () => {
-    const fetchFile = jest.fn(async (url: string) => {
-      if (url.endsWith(".jpg")) throw new Error("gone")
-      return PNG
-    })
-    const pkg = await buildPrintPackage({ orderNo: "1", itemNo: 1, job, fetchFile })
-
-    expect(pkg.warnings).toContain("Proof image could not be downloaded")
+  it("still goes out with the customer's file when the renderer is down", async () => {
+    const warn = jest.fn()
+    const pkg = await build({ renderFiles: async () => { throw new Error("fetch failed") }, logger: { warn } })
     const files = unzipSync(pkg.bytes)
-    expect(files["proof-back.jpg"]).toBeUndefined()
-    expect(JSON.parse(strFromU8(files["spec.json"])).proof_file).toBeNull()
+    expect(pkg).toMatchObject({ processed: false, warningCount: 1 })
+    expect(strFromU8(files["1001-1-L-BLK01-front-original.png"])).toBe("bytes of https://s3/front.png")
+    expect(JSON.parse(strFromU8(files["spec.json"])).prints[0].print_size_mm).toBeNull()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("fetch failed"))
   })
 
-  it("skips the proof entirely when the job has none", async () => {
-    const fetchFile = jest.fn(async () => PNG)
-    await buildPrintPackage({ orderNo: "1", itemNo: 1, job: { ...job, preview_url: null }, fetchFile })
-    expect(fetchFile).toHaveBeenCalledTimes(1)
+  it("does not call the renderer without a recorded size", async () => {
+    const pkg = await build({ job: { ...job, placement: null } })
+    expect(renderFiles).not.toHaveBeenCalled()
+    expect(Object.keys(unzipSync(pkg.bytes))).toContain("1001-1-L-BLK01-front-original.png")
   })
 
-  it("cannot be tricked into an unsafe download name", async () => {
-    const pkg = await buildPrintPackage({ orderNo: '1"; rm -rf', itemNo: 1, job, fetchFile: async () => PNG })
-    expect(pkg.fileName).toBe("order_1RMRF-item1-back.zip")
+  it("puts the customer's file in when there was nothing to print in it", async () => {
+    const empty = { ...report, ink_mm: null, files: [], warnings: [{ code: "empty", value: null }] }
+    const pkg = await build({ renderFiles: async () => readPrintFiles(renderZip(empty, {})) })
+    expect(Object.keys(unzipSync(pkg.bytes))).toContain("1001-1-L-BLK01-front-original.png")
+    expect(pkg.processed).toBe(true)
+  })
+
+  it("survives a missing proof but not a missing artwork", async () => {
+    const without = (part: string) => async (url: string) => {
+      if (url.endsWith(part)) throw new Error("gone")
+      return strToU8("x")
+    }
+    const pkg = await build({ fetchFile: without(".jpg") })
+    expect(Object.keys(unzipSync(pkg.bytes))).not.toContain("proof-front.jpg")
+    expect(pkg.warningCount).toBe(1)
+    await expect(build({ fetchFile: without(".png") })).rejects.toThrow("gone")
   })
 })

@@ -1,21 +1,59 @@
-import type { DesignSide, PrintPlacement } from "@tshirt-platform/shared"
+import {
+  PRINT_METHODS,
+  type DesignSide,
+  type PrintFile,
+  type PrintFilesReport,
+  type PrintMethod,
+  type ShirtType,
+} from "@tshirt-platform/shared"
+import { proofFileName } from "./file-names"
+import { inkPosition } from "./placement"
+import { isDark, type PlanJob, type PrintPlan } from "./print-plan"
+import { describeWarning, type SpecWarning, type WarningCode } from "./print-warnings"
 
-export const SPEC_VERSION = "1.0"
+/** 2.0: sizes and positions are those of the ink, not of the frame, and a print has several files */
+export const SPEC_VERSION = "2.0"
 
-export type JobForSpec = {
+export type JobForSpec = PlanJob & {
   id: string
   order_id: string
-  side?: DesignSide | null
   quantity?: number | null
   garment_size?: string | null
   color_name?: string | null
-  color_hex?: string | null
   supplier_color_code?: string | null
-  needs_underbase?: boolean | null
-  placement?: PrintPlacement | null
   design_png_url: string
   preview_url?: string | null
   notes?: string | null
+}
+
+export type SpecPrint = {
+  side: DesignSide
+  method: PrintMethod
+  /** The method the order was placed for, when the admin picked another for this package */
+  ordered_method: PrintMethod
+  /** False when the render service was down: `files` is then the customer's own file, neither cut nor mirrored */
+  processed: boolean
+  /** The files are mirror images already */
+  mirrored: boolean
+  white_underbase: boolean
+  files: Array<Omit<PrintFile, "kind"> & { kind: PrintFile["kind"] | "original" }>
+  dpi: number | null
+  /** The ink itself; null when it has not been measured */
+  print_size_mm: { width: number; height: number } | null
+  placement: {
+    /** Highest shoulder point; the top edge of a bag or panel */
+    reference: "HPS"
+    /** From the reference down to the top of the ink */
+    top_offset_mm: number
+    /** From the collar edge at the centre down to the top of the ink */
+    below_collar_mm: number | null
+    horizontal: "center"
+    /** Middle of the ink to the right of the middle of the garment, looking at the printed side */
+    horizontal_offset_mm: number
+  } | null
+  /** The area the customer could design in, which is larger than the print */
+  frame: { width_mm: number; height_mm: number; artwork_px: { width: number; height: number } } | null
+  ink_colors: PrintFilesReport["colors"]
 }
 
 export type PrintSpec = {
@@ -24,173 +62,98 @@ export type PrintSpec = {
   item_no: number
   job_id: string
   garment: {
+    title: string | null
+    type: ShirtType
     size: string | null
     color_name: string | null
     color_hex: string | null
     supplier_color_code: string | null
     quantity: number
   }
-  prints: Array<{
-    side: DesignSide
-    method: "DTG"
-    white_underbase: boolean
-    artwork_file: string
-    artwork_px: { width: number; height: number } | null
-    dpi: number | null
-    print_size_mm: { width: number; height: number } | null
-    placement: {
-      reference: "HPS"
-      top_offset_mm: number
-      horizontal: "center"
-      horizontal_offset_mm: number
-    } | null
-  }>
+  prints: SpecPrint[]
   proof_file: string | null
-  /** Things the print shop must confirm before printing */
-  warnings: string[]
+  /** Things to confirm before printing */
+  warnings: SpecWarning[]
 }
 
-/** Upper-case letters and digits only: "Xám đậm" -> "XAMDAM", "BLK-01" -> "BLK01" */
-export function fileToken(value: string): string {
-  return value
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "")
-}
-
-export function colorToken(job: Pick<JobForSpec, "color_name" | "supplier_color_code">): string {
-  return fileToken(job.supplier_color_code || job.color_name || "") || "NOCOLOR"
-}
-
-export function artworkFileName(orderNo: string, itemNo: number, job: JobForSpec): string {
-  const size = fileToken(job.garment_size ?? "") || "NOSIZE"
-  const order = fileToken(orderNo) || "ORDER"
-  return `${order}-${itemNo}-${size}-${colorToken(job)}-${job.side ?? "front"}.png`
-}
-
-export function proofFileName(job: JobForSpec): string {
-  return `proof-${job.side ?? "front"}.jpg`
-}
-
-export function buildPrintSpec(input: {
+export type SpecInput = {
   orderNo: string
   itemNo: number
+  title: string | null
   job: JobForSpec
-}): PrintSpec {
-  const { orderNo, itemNo, job } = input
-  const side = job.side ?? "front"
-  const warnings: string[] = []
+  plan: PrintPlan
+  /** Null when the render service could not process the artwork */
+  report: PrintFilesReport | null
+  files: SpecPrint["files"]
+  hasProof: boolean
+}
 
-  if (!job.placement) warnings.push("No print placement recorded: confirm position and size with the customer")
-  if (!job.garment_size) warnings.push("No garment size recorded")
-  if (!job.color_name) warnings.push("No garment colour recorded")
-  if (job.needs_underbase == null) warnings.push("Underbase requirement unknown: treat as required on non-white garments")
+function collectWarnings({ job, plan, report, hasProof }: SpecInput): SpecWarning[] {
+  const found = new Map<WarningCode, number | null>()
+  const add = (code: WarningCode, when: boolean, value: number | null = null) => {
+    if (when && !found.has(code)) found.set(code, value)
+  }
 
-  const p = job.placement
+  for (const w of report?.warnings ?? []) add(w.code, true, w.value)
+  add("empty", report !== null && report.ink_mm === null)
+  add("no_placement", plan.placement === null)
+  add("not_processed", report === null && plan.placement !== null)
+  // Asked for here too, since the render service may not have looked at the file
+  add("dark_garment", PRINT_METHODS[plan.method].lightClothOnly && plan.garmentHex !== null && isDark(plan.garmentHex))
+  add("no_collar", Boolean(report?.ink_mm) && plan.collarDropMm === null)
+  add("no_size", !job.garment_size)
+  add("no_color", !job.color_name)
+  add("underbase_unknown", PRINT_METHODS[plan.method].whiteLayer && job.needs_underbase == null)
+  add("no_proof", !hasProof)
+  return [...found].map(([code, value]) => describeWarning(code, value, plan))
+}
+
+export function buildPrintSpec(input: SpecInput): PrintSpec {
+  const { job, plan, report } = input
+  const { placement } = plan
+  const ink = placement && report?.ink_mm ? inkPosition(placement, report.ink_mm, plan.collarDropMm) : null
+
   return {
     spec_version: SPEC_VERSION,
-    order_no: orderNo,
-    item_no: itemNo,
+    order_no: input.orderNo,
+    item_no: input.itemNo,
     job_id: job.id,
     garment: {
+      title: input.title,
+      type: plan.garmentType,
       size: job.garment_size ?? null,
       color_name: job.color_name ?? null,
-      color_hex: job.color_hex ?? null,
+      color_hex: plan.garmentHex,
       supplier_color_code: job.supplier_color_code ?? null,
       quantity: job.quantity && job.quantity > 0 ? job.quantity : 1,
     },
     prints: [
       {
-        side,
-        method: "DTG",
-        white_underbase: job.needs_underbase === true,
-        artwork_file: artworkFileName(orderNo, itemNo, job),
-        artwork_px: p ? p.artwork_px : null,
-        dpi: p ? p.dpi : null,
-        print_size_mm: p ? p.print_size_mm : null,
-        placement: p
-          ? {
-              reference: "HPS",
-              top_offset_mm: p.top_offset_mm,
-              horizontal: "center",
-              horizontal_offset_mm: p.horizontal_offset_mm,
-            }
-          : null,
+        side: plan.side,
+        method: plan.method,
+        ordered_method: plan.orderedMethod,
+        processed: report !== null,
+        mirrored: report !== null && PRINT_METHODS[plan.method].mirrored,
+        white_underbase: plan.underbase,
+        files: input.files,
+        dpi: placement?.dpi ?? null,
+        print_size_mm: ink && { width: ink.width_mm, height: ink.height_mm },
+        placement: ink && {
+          reference: "HPS",
+          top_offset_mm: ink.top_offset_mm,
+          below_collar_mm: ink.below_collar_mm,
+          horizontal: "center",
+          horizontal_offset_mm: ink.center_offset_mm,
+        },
+        frame: placement && {
+          width_mm: placement.print_size_mm.width,
+          height_mm: placement.print_size_mm.height,
+          artwork_px: placement.artwork_px,
+        },
+        ink_colors: report?.colors ?? [],
       },
     ],
-    proof_file: job.preview_url ? proofFileName(job) : null,
-    warnings,
+    proof_file: input.hasProof ? proofFileName(job) : null,
+    warnings: collectWarnings(input),
   }
-}
-
-export function escapeHtml(value: unknown): string {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-}
-
-const SIDE_LABEL: Record<DesignSide, string> = { front: "Mặt trước", back: "Mặt sau" }
-
-/** Printable work order; every value is escaped because customers influence them */
-export function buildWorkOrderHtml(spec: PrintSpec, notes?: string | null): string {
-  const print = spec.prints[0]
-  const row = (label: string, value: unknown) =>
-    `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value ?? "—")}</td></tr>`
-  const mm = (n?: number) => (n == null ? "—" : `${n} mm`)
-
-  return `<!doctype html>
-<html lang="vi"><head><meta charset="utf-8">
-<title>Phiếu sản xuất ${escapeHtml(spec.order_no)}-${spec.item_no}</title>
-<style>
-body{font:14px/1.5 system-ui,sans-serif;margin:32px;color:#111}
-h1{font-size:20px;margin:0 0 4px}
-table{border-collapse:collapse;margin:16px 0;width:100%;max-width:640px}
-th,td{border:1px solid #bbb;padding:6px 10px;text-align:left}th{width:220px;background:#f4f4f0}
-.warn{background:#fff4d6;border:1px solid #e2b93b;padding:8px 12px;max-width:640px}
-</style></head><body>
-<h1>Phiếu sản xuất · Đơn ${escapeHtml(spec.order_no)} · Mục ${spec.item_no}</h1>
-<div>Mã job: ${escapeHtml(spec.job_id)}</div>
-<h2>Áo</h2>
-<table>
-${row("Số lượng", spec.garment.quantity)}
-${row("Size", spec.garment.size)}
-${row("Màu", spec.garment.color_name)}
-${row("Mã màu nhà cung cấp", spec.garment.supplier_color_code)}
-${row("Màu hiển thị (chỉ tham khảo)", spec.garment.color_hex)}
-</table>
-<h2>In · ${escapeHtml(SIDE_LABEL[print.side])}</h2>
-<table>
-${row("Phương pháp", print.method)}
-${row("Lớp lót trắng", print.white_underbase ? "CÓ" : "Không")}
-${row("File in", print.artwork_file)}
-${row("Kích thước file", print.artwork_px ? `${print.artwork_px.width} × ${print.artwork_px.height} px @ ${print.dpi} DPI` : null)}
-${row("Kích thước in", print.print_size_mm ? `${print.print_size_mm.width} × ${print.print_size_mm.height} mm` : null)}
-${row("Vị trí", print.placement ? `Căn giữa ngang; cạnh trên cách điểm cao nhất của vai (HPS) ${mm(print.placement.top_offset_mm)}` : null)}
-${row("Ảnh đối chiếu", spec.proof_file)}
-</table>
-${notes ? `<h2>Ghi chú</h2><p>${escapeHtml(notes)}</p>` : ""}
-${spec.warnings.length ? `<div class="warn"><strong>Cần xác nhận trước khi in</strong><ul>${spec.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul></div>` : ""}
-</body></html>
-`
-}
-
-type JobRef = { id: string; order_item_id?: string | null; created_at?: Date | string | null }
-
-/** 1-based position of a job's line item among the order's line items, by creation order */
-export function itemNumber(jobs: JobRef[], job: JobRef): number {
-  const time = (j: JobRef) => (j.created_at ? new Date(j.created_at).getTime() : 0)
-  const ordered = [...jobs].sort((a, b) => time(a) - time(b) || a.id.localeCompare(b.id))
-  const items: string[] = []
-  for (const j of ordered) {
-    const key = j.order_item_id ?? j.id
-    if (!items.includes(key)) items.push(key)
-  }
-  const index = items.indexOf(job.order_item_id ?? job.id)
-  return index === -1 ? 1 : index + 1
 }
