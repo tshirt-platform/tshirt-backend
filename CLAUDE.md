@@ -446,7 +446,8 @@ What a customer may meet is refused with a code the store has its own, editable 
   `MedusaError` of type `not_allowed`; `values` are added to the answer by the error handler in `src/api/middlewares.ts`
 - Never rename a code: the store finds its text by it (`lib/refusals.ts` there). The message stays in Vietnamese for a store that does not know the code
 - `values` are only what the text needs (`deposit_changed` has `percent`, `shop_closed` has `notice`)
-- Group `selling` of the site settings holds the most of one item and the products on a page. The store keeps to them; the cart routes do not check
+- Group `selling` of the site settings holds the most of one item and the products on a page. `hooks/limit-quantity.ts` holds the
+  first when a line is added or changed, `check-cart.ts` when the order is placed (`too_many_of_one`, with `most`)
 
 ## AI Pictures
 
