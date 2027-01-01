@@ -124,6 +124,21 @@ await step("cart with a designed line item", async () => {
   expect(line.status === 200, `add line: ${line.status} ${JSON.stringify(line.data)}`)
 })
 
+await step("discounts come from the server", async () => {
+  const { data } = await call("GET", "/store/quantity-discounts")
+  expect(Array.isArray(data.tiers), "no list of discounts by quantity")
+  const unknown = await call("POST", `/store/carts/${ctx.cart}/discount-code`, { body: { code: "SMOKE-NO-SUCH-CODE" } })
+  expect(unknown.status === 400 && unknown.data.reason === "unknown", `unknown code: ${unknown.status}`)
+  const around = await call("POST", `/store/carts/${ctx.cart}/promotions`, { body: { promo_codes: ["X"] } })
+  expect(around.status === 400, `Medusa's own route for codes is open: ${around.status}`)
+  const lines = (await call("GET", `/store/carts/${ctx.cart}?fields=items.subtotal,items.quantity,item_total`)).data.cart
+  const count = lines.items.reduce((n, l) => n + l.quantity, 0)
+  const percent = data.tiers.filter((t) => t.from <= count).at(-1)?.percent ?? 0
+  const price = lines.items.reduce((n, l) => n + l.subtotal, 0)
+  expect(lines.item_total === price - Math.round((price * percent) / 100), `${count} pieces, ${percent}%: ${price} became ${lines.item_total}`)
+  return `${data.tiers.length} discounts by quantity`
+})
+
 await step("shipping options and COD checkout", async () => {
   const opts = await call("GET", `/store/shipping-options?cart_id=${ctx.cart}`)
   expect(opts.data.shipping_options?.length > 0, "no shipping options")
@@ -148,7 +163,9 @@ await step("order lookup with the right email", async () => {
   expect(r.status === 200, `status ${r.status}`)
   const o = r.data.order
   expect(o.items[0].quantity === 2, `quantity ${o.items[0].quantity}`)
-  expect(o.total === o.subtotal + o.shipping_total && o.subtotal > 0, `totals ${o.subtotal} + ${o.shipping_total} != ${o.total}`)
+  const off = o.discounts.reduce((n, d) => n + d.amount, 0)
+  expect(o.total === o.subtotal + o.shipping_total - off && o.subtotal > 0, `totals ${o.subtotal} + ${o.shipping_total} - ${off} != ${o.total}`)
+  expect([o.total, o.shipping_total, off].every(Number.isInteger), "amounts with decimals")
   expect(o.items[0].designs[0]?.image_url, "design preview missing")
   expect(!JSON.stringify(o).includes("json_url"), "print-shop URLs leaked")
 })

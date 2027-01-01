@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom"
 import { Badge, Container, Text } from "@medusajs/ui"
+import { discountLabel } from "../../../lib/discounts/order"
 import { formatDate, formatMoney, type BoardOrder } from "../../lib/print-board"
 import { OrderActions } from "./OrderActions"
 import { OrderPrints } from "./OrderPrints"
@@ -38,6 +39,11 @@ export function OrderCard({ order, onChanged }: { order: BoardOrder; onChanged: 
               <span className="font-medium">{formatMoney(order.cod_total ?? order.total, order.currency_code)}</span>
             </Text>
           )}
+          {order.discounts.map((d) => (
+            <Text key={d.code} size="small" className="text-ui-fg-subtle break-words">
+              {discountLabel(d)}: -{formatMoney(d.amount, order.currency_code)}
+            </Text>
+          ))}
           {order.cod_total === null && order.status !== "cancelled" && (
             <Text size="small" className="text-ui-fg-subtle">Không cần thu tiền khi giao</Text>
           )}

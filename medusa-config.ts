@@ -29,6 +29,8 @@ module.exports = defineConfig({
     { resolve: "./src/modules/design-template" },
     { resolve: "./src/modules/bank-transfer" },
     { resolve: "./src/modules/ai-picture" },
+    // Medusa's own promotions with discounts by quantity and whole dong added
+    { key: "promotion", resolve: "./src/modules/shop-promotion" },
     {
       resolve: "@medusajs/medusa/payment",
       options: {

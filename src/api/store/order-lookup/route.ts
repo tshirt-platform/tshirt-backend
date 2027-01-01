@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
+import { DISCOUNT_FIELDS } from "../../../lib/discounts/order"
 import { clientKey, createRateLimiter } from "../../../lib/rate-limit"
 import { loadPayment } from "../../../lib/transfer/payment"
 import { parseOrderRef, sameEmail, toTrackingView, type JobInput, type OrderInput } from "../../../lib/order-tracking/lookup"
@@ -19,6 +20,7 @@ const FIELDS = [
   "shipping_address.first_name", "shipping_address.last_name", "shipping_address.phone",
   "shipping_address.address_1", "shipping_address.address_2", "shipping_address.city",
   "payment_collections.status", "payment_collections.payments.provider_id",
+  "original_shipping_total", ...DISCOUNT_FIELDS,
 ]
 
 /**
