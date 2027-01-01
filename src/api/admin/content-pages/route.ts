@@ -2,7 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { storeOrigins } from "../../../lib/design-templates/store-origins"
 import { pagesOf } from "../../../lib/site/load"
 import { firstMessage } from "../print-board/validators"
-import { pageOf, pageRefused, summaryOf } from "./helpers"
+import { answerStored, pageRefused, summaryOf } from "./helpers"
 import { createPageSchema } from "./validators"
 
 /** Every page in the shop's order, drafts too */
@@ -18,7 +18,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     return
   }
   try {
-    res.status(201).json({ content_page: pageOf(await pagesOf(req.scope).add(body.data)) })
+    const { id } = await pagesOf(req.scope).add(body.data)
+    await answerStored(req, res, id, 201)
   } catch (e) {
     pageRefused(res, e)
   }

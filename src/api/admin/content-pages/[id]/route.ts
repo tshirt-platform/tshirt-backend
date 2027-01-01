@@ -2,7 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { storeOrigins } from "../../../../lib/design-templates/store-origins"
 import { pagesOf } from "../../../../lib/site/load"
 import { firstMessage } from "../../print-board/validators"
-import { pageNotFound, pageOf, pageRefused } from "../helpers"
+import { answerStored, pageNotFound, pageOf, pageRefused } from "../helpers"
 import { updatePageSchema } from "../validators"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
@@ -22,7 +22,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   try {
     const row = await pagesOf(req.scope).revise(req.params.id, version, change)
     if (!row) return pageNotFound(res)
-    res.json({ content_page: pageOf(row) })
+    await answerStored(req, res, row.id)
   } catch (e) {
     pageRefused(res, e)
   }
