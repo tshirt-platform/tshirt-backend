@@ -1,4 +1,5 @@
-const storage = { put: jest.fn(), plan: { source: "admin" } }
+const remove = jest.fn()
+const storage = { put: jest.fn(), plan: { source: "admin", locked: false }, stores: [{ address: "https://bucket", remove }] }
 const getDesignStorage = jest.fn()
 jest.mock("../../../../src/lib/design-storage/current", () => ({ getDesignStorage: () => getDesignStorage(), readDesignFile: jest.fn() }))
 
@@ -73,6 +74,22 @@ describe("drawPictures", () => {
     await run()
     expect(most).toBe(2)
     expect(finish.mock.calls[0][1]).toEqual({ files: [expect.any(String)], charged: 2 })
+  })
+
+  it("removes an upload that reported an error, unless nothing was stored", async () => {
+    draw.mockResolvedValue({ pictures: [PNG, PNG], charged: 2 })
+    storage.put.mockRejectedValueOnce(new Error("timeout"))
+    remove.mockRejectedValue(new Error("still away"))
+    await run()
+    const [lost, good] = noteFiles.mock.calls[0][1]
+    expect(remove.mock.calls).toEqual([[lost]])
+    expect(finish.mock.calls[0][1].files).toEqual([good])
+
+    remove.mockClear()
+    storage.put.mockRejectedValue(new Error("timeout"))
+    await run()
+    expect(remove).not.toHaveBeenCalled()
+    expect(finish.mock.calls[1][1]).toEqual({ failure: "storage", charged: 2 })
   })
 
   it("writes the ending again after a hiccup, without drawing again", async () => {
