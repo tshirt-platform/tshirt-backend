@@ -5,6 +5,7 @@ import { loadPayment } from "../transfer/payment"
 import { adminOrderLink, orderLink, paymentLink } from "./addresses"
 import type { Scope } from "./deps"
 import type { Snapshot } from "./due"
+import type { KindInfo } from "./kinds"
 import type { Filled } from "./markdown"
 
 interface OrderRow {
@@ -36,7 +37,7 @@ export async function loadSnapshot(scope: Scope, orderId: string): Promise<Snaps
   }
 }
 
-const money = (n: number): string => `${new Intl.NumberFormat("vi-VN").format(n)} ₫`
+const money = (n: number): string => `${new Intl.NumberFormat("vi-VN").format(n)}\u00a0₫`
 const day = (iso: string): string =>
   new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(iso))
 
@@ -48,24 +49,30 @@ export function shortWords(value: string | null | undefined, max = 60): string {
   return words.length > max || ADDRESS_LIKE.test(words) ? "" : words
 }
 
-function howToPay(order: BoardOrder): string {
+/** Who reads the email: the same sum is "bạn trả" to one and "khách trả" to the other */
+type Reader = KindInfo["to"]
+
+function howToPay(order: BoardOrder, who: string): string {
   const p = order.payment
-  if (!p) return order.cod_total ? `Bạn trả ${money(order.cod_total)} khi nhận hàng.` : ""
-  if (!p.waiting) return ""
-  return `Bạn chuyển khoản ${money(p.missing)}${p.plan === "deposit" ? " tiền cọc" : ""} thì cửa hàng bắt đầu in.`
+  const later = order.cod_total ? `${who} trả ${money(order.cod_total)} khi nhận hàng.` : ""
+  if (!p?.waiting) return p ? "" : later
+  const first = `${who} chuyển khoản ${money(p.missing)}${p.plan === "deposit" ? " tiền cọc" : ""} thì cửa hàng bắt đầu in.`
+  return later ? `${first} Phần còn lại ${money(order.cod_total ?? 0)} trả khi nhận hàng.` : first
 }
 
 /** What the placeholders stand for in this order */
-export function factsOf(order: BoardOrder, store: string, note: string | null): Filled {
+export function factsOf(order: BoardOrder, store: string, note: string | null, reader: Reader): Filled {
   const p = order.payment
+  const shop = reader === "shop"
   const tracking = [...new Set(order.jobs.flatMap((j) => j.tracking_number ?? []))]
   return {
     values: {
-      ten_khach: shortWords(order.customer.name) || "bạn",
+      // The shop has to see what was typed, a customer's own mail must not repeat just anything
+      ten_khach: shop ? order.customer.name || "khách chưa ghi tên" : shortWords(order.customer.name) || "bạn",
       ma_don: `#${order.display_id}`,
       ngay_dat: day(order.created_at),
       tong_tien: money(order.total),
-      cach_tra_tien: howToPay(order),
+      cach_tra_tien: howToPay(order, shop ? "Khách" : "Bạn"),
       tien_khi_nhan: order.cod_total ? `Khi nhận hàng bạn trả ${money(order.cod_total)}.` : "Khi nhận hàng bạn không phải trả gì nữa.",
       da_nhan: p ? money(p.received) : "",
       con_thieu: p ? money(p.missing) : "",
@@ -87,10 +94,10 @@ export function factsOf(order: BoardOrder, store: string, note: string | null): 
 }
 
 /** The order as it is at the moment of sending */
-export async function loadFacts(scope: Scope, orderId: string, store: string): Promise<{ email: string; filled: Filled } | null> {
+export async function loadFacts(scope: Scope, orderId: string, store: string, reader: Reader): Promise<{ email: string; filled: Filled } | null> {
   const order = await loadBoardOrder(boardDeps(scope), orderId)
   if (!order) return null
   const { data } = await scope.resolve("query").graph({ entity: "order", fields: ["id", "metadata"], filters: { id: orderId } })
   const note = (data[0] as { metadata?: Record<string, unknown> | null } | undefined)?.metadata?.note
-  return { email: order.customer.email.trim(), filled: factsOf(order, store, typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : null) }
+  return { email: order.customer.email.trim(), filled: factsOf(order, store, typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : null, reader) }
 }

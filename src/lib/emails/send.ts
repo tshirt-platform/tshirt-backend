@@ -45,9 +45,10 @@ async function prepare(scope: Scope, row: OrderEmailRow, loaded: LoadedEmails, b
     const old = order ? outdated(kind, order) : "Đơn hàng không còn nữa."
     if (old) return skip(old)
   }
-  const facts = await loadFacts(scope, row.order_id, store)
+  const reader = KIND_INFO[kind].to
+  const facts = await loadFacts(scope, row.order_id, store, reader)
   if (!facts) return skip("Đơn hàng không còn nữa.")
-  const to = KIND_INFO[kind].to === "shop" ? shopAddressOf(loaded, brand) : facts.email
+  const to = reader === "shop" ? shopAddressOf(loaded, brand) : facts.email
   if (!isEmail(to)) return { state: "failed", error: to ? "Địa chỉ email người nhận không hợp lệ." : "Chưa có địa chỉ email để gửi tới." }
   return {
     ...senderOf(loaded, brand), to, id: `<${row.id}.${row.resends}@${settings.from_address.split("@")[1]}>`,

@@ -51,7 +51,7 @@ export async function listEmails(scope: Scope, filter: object, page: { skip: num
       id: r.id, order: { id: r.order_id, display_id: numbers.get(r.order_id) ?? null }, kind: r.kind,
       label: Object.entries(KIND_INFO).find(([k]) => k === r.kind)?.[1].label ?? r.kind,
       state: r.state, attempts: r.attempts, error: r.error, uncertain: r.uncertain,
-      at: new Date(r.sent_at ?? r.created_at).toISOString(),
+      at: new Date(r.state === "sent" && r.sent_at ? r.sent_at : r.updated_at).toISOString(),
       next_try_at: r.state === "pending" ? new Date(r.next_try_at).toISOString() : null,
     })),
   }

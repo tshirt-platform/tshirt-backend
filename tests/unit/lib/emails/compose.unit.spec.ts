@@ -14,7 +14,7 @@ describe("the texts that come with the platform", () => {
     const { subject, body, placeholders } = KIND_INFO[kind]
     expect(templateProblem("subject", subject, placeholders)).toBeNull()
     expect(templateProblem("body", body, placeholders)).toBeNull()
-    const mail = compose({ subject, body }, sampleOrder(STORE), DEFAULT_BRAND, STORE)
+    const mail = compose({ subject, body }, sampleOrder(STORE, kind), DEFAULT_BRAND, STORE)
     for (const part of [mail.subject, mail.html, mail.text]) expect(part).not.toMatch(/\{[a-z_]+\}|undefined|\*\*/)
   })
 })

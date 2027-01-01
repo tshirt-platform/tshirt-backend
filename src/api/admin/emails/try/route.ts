@@ -30,7 +30,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   const brand = await loadBrand(req.scope)
   const store = storeUrlOf(settings) ?? "https://example.com"
   const { kind, to } = body.data
-  const mail = compose({ subject: `[Gửi thử] ${subjectOf(settings, kind)}`, body: bodyOf(settings, kind) }, sampleOrder(store), brand, store)
+  const mail = compose({ subject: `[Gửi thử] ${subjectOf(settings, kind)}`, body: bodyOf(settings, kind) }, sampleOrder(store, kind), brand, store)
   try {
     await sendMessage(settings.smtp, password, { ...senderOf(loaded, brand), to, id: `<try.${randomUUID()}@${settings.from_address.split("@")[1]}>`, ...mail })
     res.json({ ok: true, message: `Đã gửi tới ${to}. Nếu không thấy, hãy xem cả mục Spam.` })

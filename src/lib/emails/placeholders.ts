@@ -5,7 +5,7 @@ export const PLACEHOLDERS = {
   ngay_dat: { label: "Ngày đặt", sample: "12/05/2026" },
   san_pham: { label: "Các sản phẩm trong đơn", sample: "" },
   tong_tien: { label: "Tổng tiền", sample: "438.000 ₫" },
-  cach_tra_tien: { label: "Câu nói khách trả tiền thế nào", sample: "Bạn chuyển khoản 219.000 ₫ tiền cọc thì cửa hàng bắt đầu in." },
+  cach_tra_tien: { label: "Câu nói khách trả tiền thế nào", sample: "Bạn chuyển khoản 219.000 ₫ tiền cọc thì cửa hàng bắt đầu in. Phần còn lại 219.000 ₫ trả khi nhận hàng." },
   tien_khi_nhan: { label: "Câu nói khách còn trả bao nhiêu khi nhận hàng", sample: "Khi nhận hàng bạn trả 219.000 ₫." },
   da_nhan: { label: "Số tiền đã nhận", sample: "219.000 ₫" },
   con_thieu: { label: "Số tiền còn phải chuyển", sample: "219.000 ₫" },

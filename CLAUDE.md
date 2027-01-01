@@ -39,10 +39,12 @@ S3_PUBLIC_URL=
 S3_FORCE_PATH_STYLE=
 # Extra origins the print package may download design files from (comma separated). The shop's own storage needs no entry
 DESIGN_FILE_ORIGINS=
-# Used to build file URLs in development
+# This server's own public address: file URLs on disk, links to the admin in emails, and where the clean-up of designs may run
 BACKEND_PUBLIC_URL=http://localhost:9000
 # Seconds a print package may spend on making AI pictures sharp (5 to 600). Keep it well under the timeout of the proxy
 SHARPEN_SECONDS=40
+# "true" lets a production server send mail through a host in its own network, or on an unusual port
+SMTP_PRIVATE_HOSTS=
 ```
 
 ## Folder Structure
@@ -298,7 +300,10 @@ The storefront saves designs through this service; it is the only place with buc
 - Sizes and positions given to the shop are those of the ink. The frame in `placement` is only the area a customer could
   design in: never present it as the print size. Without the renderer the package holds the original file and no size
 - Limits: png 80 MB, jpg 10 MB, json 5 MB
-- Not yet done: clearing files of designs that never became an order
+- Clean-up (`src/lib/design-cleanup`, nightly `clear-old-designs`, off until an admin switches it on in Lưu trữ file): removes
+  designs older than the chosen days (drafts, which have no `jpg`, at least 90) that no order, print job or cart item mentions.
+  A table or a place that cannot be read means nothing is removed. A new table that keeps design addresses has to be added to
+  `references.ts`. It only runs at the `BACKEND_PUBLIC_URL` it was switched on at, so a copy of the database elsewhere removes nothing
 
 ## Payments (COD, deposit, bank transfer through SePay)
 
@@ -329,6 +334,28 @@ Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, 
 - An order is not printed until `released_at` is set. Medusa's "refund" only writes a record: money goes back by hand (`to_return`)
 - `SEPAY_API_URL` points reconciliation at a stand-in for tests
 - `pnpm test:integration:modules` runs the ledger against a real Postgres (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`)
+
+## Emails
+
+Set up in Cài đặt > Email (SMTP through nodemailer, group `emails` in `shop-settings`, password encrypted); off until then.
+
+| Method | Route | Action |
+|---|---|---|
+| GET, POST | `/admin/emails/settings`, POST `/check`, `/preview`, `/try` | Settings (switching on needs a connection that works), connection test, preview, trial email |
+| GET | `/admin/emails/log?order_id=` | Emails of an order; without it those of the last week that failed |
+| POST | `/admin/emails/log/:id/resend`, `/log/retry-failed` | Send again |
+
+- Anything that changes where an order stands calls `orderChanged(scope, orderId)` (`src/lib/emails/notice.ts`) without waiting. It reads
+  the order as it is and works out which emails are due (`due.ts`), so callers never name an email and may call twice. Calls today:
+  `order.placed` and `order.canceled` subscriber, the print-board and print-orders routes, and `settle()` for all money
+- `src/modules/order-email` is the log: one row per order and kind (unique), claimed with `skip locked`. That is what sends each email once
+- `src/jobs/send-order-emails.ts` retries every minute (6 tries) and looks every 5 minutes for changes whose event was lost
+- A connection that breaks after the message was handed over is `uncertain`: never sent again by itself, an admin decides
+- Nothing from before a kind was switched on, and nothing older than 3 days, is sent
+- A new kind or placeholder goes in `kinds.ts` / `placeholders.ts`. Values are escaped after the markdown was read: never build HTML from
+  order data elsewhere. `{link_don}` holds the order number only
+- Name, logo, colours and contact come from `src/lib/shop-brand.ts`, the only file that knows where they are stored
+- Tests use `tests/helpers/smtp-stand-in.ts`. Never connect to a real mail server from a test
 
 ## Print Setup per Product
 

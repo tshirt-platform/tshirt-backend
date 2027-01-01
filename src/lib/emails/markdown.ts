@@ -94,6 +94,7 @@ function blocksOf(source: string, filled: Filled): Block[] {
 export function toHtml(source: string, filled: Filled, origin: Origin, look: Look): string {
   const p = "margin:0 0 16px;font-size:16px;line-height:1.55"
   const say = (t: string) => inline(t, filled, origin, look)
+  let buttons = 0
   return blocksOf(source, withList(filled)).map((b) => {
     if ("lines" in b) {
       if (b.kind === "text") return `<p style="${p}">${b.lines.map(say).join("<br>")}</p>`
@@ -103,9 +104,12 @@ export function toHtml(source: string, filled: Filled, origin: Origin, look: Loo
     if (b.kind === "items") return itemsHtml(filled, look)
     const [, label, target] = BUTTON.exec(b.text) as RegExpExecArray
     const href = safeHref(target, filled, origin)
-    return href
-      ? `<p style="margin:0 0 16px"><a href="${escapeHtml(href)}" style="display:inline-block;background:${look.button};color:${look.buttonText};font-size:16px;font-weight:bold;line-height:1.3;padding:12px 20px;text-decoration:none;border-radius:4px">${say(label)}</a></p>`
-      : ""
+    if (!href) return ""
+    // The first is what the reader should do, the others are only offered
+    buttons += 1
+    const [fill, letters] = buttons === 1 ? [look.button, look.buttonText] : ["#ffffff", look.ink]
+    const shape = `display:inline-block;background:${fill};color:${letters};border:2px solid ${buttons === 1 ? fill : look.ink};padding:10px 18px;border-radius:4px`
+    return `<p style="margin:0 0 16px"><a href="${escapeHtml(href)}" style="${shape};font-size:16px;font-weight:bold;line-height:1.3;text-decoration:none">${say(label)}</a></p>`
   }).join("\n")
 }
 
