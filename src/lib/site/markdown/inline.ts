@@ -1,9 +1,8 @@
-import { isSiteFileUrl } from "../file-names"
-import { isTextHref } from "../links"
+import { hrefOf } from "./href"
+import { bracketsOf, endAfter, endsOf, isLetter, isSpace, work, type Ends } from "./marks"
 
-// A copy of src/lib/markdown in tshirt-store, so that the preview in the admin shows what customers will see. Change both
-
-const safeHref = (href: string): string | null => (isTextHref(href) || isSiteFileUrl(href) ? href : null)
+// The same file is in tshirt-store (src/lib/markdown) and tshirt-backend (src/lib/site/markdown). Change both, and the
+// hashes in fixture.json next to each one's tests
 
 export type Inline =
   | { type: "text"; text: string }
@@ -18,93 +17,128 @@ interface Found {
   nodes: Inline[]
 }
 
-/** The place of the bracket that closes the one at `open`; -1 when there is none */
-function closing(text: string, open: number, [left, right]: string): number {
-  for (let i = open, depth = 0; i < text.length; i++) {
-    if (text[i] === "\\") i++
-    else if (text[i] === left) depth++
-    else if (text[i] === right && --depth === 0) return i
-  }
-  return -1
+/** The text being read, with what was found out about the whole of it */
+interface Reading {
+  text: string
+  depth: number
+  /** Inside the words of a link, where another link cannot be */
+  linked: boolean
+  brackets?: Map<number, number>
+  ends?: Ends
+  lastTick?: number
+}
+
+const text = (words: string): Inline[] => [{ type: "text", text: words }]
+
+/** What is between the brackets of a link: an address, which may stand in <>, and then a title, which is shown nowhere */
+function addressIn(target: string): string | null {
+  const inside = target.trim()
+  const angled = /^<([^<>\n]*)>/.exec(inside)
+  const address = angled ? angled[1] : (/^\S*/.exec(inside)?.[0] ?? "")
+  const title = inside.slice(angled ? angled[0].length : address.length).trimStart()
+  return title === "" || /^["'(]/.test(title) ? hrefOf(address.trim()) : null
 }
 
 /** [words](address) or ![words](address). An address that is not allowed leaves only the words */
-function linkAt(text: string, at: number, picture: boolean, depth: number): Found | null {
+function linkAt(on: Reading, at: number, picture: boolean): Found | null {
+  on.brackets ??= bracketsOf(on.text)
   const open = picture ? at + 1 : at
-  const close = closing(text, open, "[]")
-  if (close < 0 || text[close + 1] !== "(") return null
-  const end = closing(text, close + 1, "()")
-  if (end < 0) return null
-  const words = text.slice(open + 1, close)
-  // What may follow the address is its title, which is shown nowhere
-  const href = safeHref(text.slice(close + 2, end).trim().split(/\s+["'(]/)[0])
-  if (picture) return { end: end + 1, nodes: href && !/^(mailto|tel):/i.test(href) ? [{ type: "image", src: href, alt: words }] : [{ type: "text", text: words }] }
-  const children = parseInline(words, depth + 1)
-  return { end: end + 1, nodes: href ? [{ type: "link", href, children }] : children }
+  const close = on.brackets.get(open)
+  if (close === undefined || on.text[close + 1] !== "(") return null
+  const end = on.brackets.get(close + 1)
+  if (end === undefined) return null
+  const words = on.text.slice(open + 1, close)
+  const href = addressIn(on.text.slice(close + 2, end))
+  if (picture) return { end: end + 1, nodes: href && !/^(mailto|tel):/i.test(href) ? [{ type: "image", src: href, alt: words }] : text(words) }
+  const link = href !== null && !on.linked
+  const children = parseInline(words, on.depth + 1, on.linked || link)
+  return { end: end + 1, nodes: link ? [{ type: "link", href, children }] : children }
 }
 
 const MARKS = [["**", "strong"], ["__", "strong"], ["~~", "strike"], ["*", "em"], ["_", "em"]] as const
-const LETTER = /[\p{L}\p{N}]/u
 
-function markedAt(text: string, at: number, depth: number): Found | null {
+function markedAt(on: Reading, at: number): Found | null {
   for (const [mark, type] of MARKS) {
-    if (!text.startsWith(mark, at)) continue
+    if (!on.text.startsWith(mark, at)) continue
     const from = at + mark.length
     // snake_case is a word, and a star before a space is only a star
-    if (!text[from] || /\s/.test(text[from]) || (mark[0] === "_" && LETTER.test(text[at - 1] ?? ""))) continue
-    let to = text.indexOf(mark, from + 1)
-    // "*a **b***": a single mark does not end on half of a double one
-    while (to > 0 && (/\s/.test(text[to - 1]) || (mark.length === 1 && text[to + 1] === mark && text[to + 2] !== mark) || (mark.length === 1 && text[to - 1] === mark))) to = text.indexOf(mark, to + 1)
-    if (to < 0 || (mark[0] === "_" && LETTER.test(text[to + mark.length] ?? ""))) continue
-    return { end: to + mark.length, nodes: [{ type, children: parseInline(text.slice(from, to), depth + 1) }] }
+    if (isSpace(on.text[from]) || (mark[0] === "_" && isLetter(on.text[at - 1]))) continue
+    on.ends ??= endsOf(on.text)
+    const to = endAfter(on.ends, mark, from + 1)
+    if (to < 0) continue
+    return { end: to + mark.length, nodes: [{ type, children: parseInline(on.text.slice(from, to), on.depth + 1, on.linked) }] }
   }
   return null
 }
 
-function addressAt(text: string, at: number): Found | null {
-  const angled = /^<((?:https?:\/\/|mailto:)[^\s<>]+)>/i.exec(text.slice(at, at + 2000))
-  if (angled) return { end: at + angled[0].length, nodes: [{ type: "link", href: angled[1], children: [{ type: "text", text: angled[1] }] }] }
-  if (LETTER.test(text[at - 1] ?? "")) return null
+const LONGEST_ADDRESS = 2000
+
+function addressAt(on: Reading, at: number): Found | null {
+  const ahead = on.text.slice(at, at + LONGEST_ADDRESS)
+  const linked = (href: string): Inline[] => (on.linked ? text(href) : [{ type: "link", href, children: text(href) }])
+  const angled = /^<((?:https?:\/\/|mailto:)[^\s<>]+)>/i.exec(ahead)
+  if (angled) return { end: at + angled[0].length, nodes: linked(angled[1]) }
+  if (isLetter(on.text[at - 1])) return null
   // The full stop after an address ends the sentence, not the address
-  const bare = /^https?:\/\/[^\s<>]*[^\s<>.,;:!?)"'\]]/i.exec(text.slice(at, at + 2000))
-  return bare && { end: at + bare[0].length, nodes: [{ type: "link", href: bare[0], children: [{ type: "text", text: bare[0] }] }] }
+  const bare = /^https?:\/\/[^\s<>]*[^\s<>.,;:!?)"'\]]/i.exec(ahead)
+  return bare && { end: at + bare[0].length, nodes: linked(bare[0]) }
+}
+
+function codeAt(on: Reading, at: number): Found | null {
+  on.lastTick ??= on.text.lastIndexOf("`")
+  if (at >= on.lastTick) return null
+  const to = on.text.indexOf("`", at + 1)
+  return to > at + 1 ? { end: to + 1, nodes: [{ type: "code", text: on.text.slice(at + 1, to) }] } : null
+}
+
+function foundAt(on: Reading, at: number): Found | null {
+  switch (on.text[at]) {
+    case "\n":
+      return { end: at + 1, nodes: [{ type: "break" }] }
+    case "`":
+      return codeAt(on, at)
+    case "!":
+      return on.text[at + 1] === "[" ? linkAt(on, at, true) : null
+    case "[":
+      return linkAt(on, at, false)
+    case "*":
+    case "_":
+    case "~":
+      return markedAt(on, at)
+    case "<":
+    case "h":
+    case "H":
+      return addressAt(on, at)
+    default:
+      return null
+  }
 }
 
 const DEEPEST = 8
 
 /** The words of one block. HTML has no meaning here: it stays the text it is */
-export function parseInline(text: string, depth = 0): Inline[] {
-  if (depth > DEEPEST) return [{ type: "text", text }]
+export function parseInline(source: string, depth = 0, linked = false): Inline[] {
+  if (depth > DEEPEST) return text(source)
+  const on: Reading = { text: source, depth, linked }
   const out: Inline[] = []
   let plain = ""
   const flush = () => {
     if (plain) out.push({ type: "text", text: plain })
     plain = ""
   }
-  for (let at = 0; at < text.length; ) {
-    const char = text[at]
-    let found: Found | null = null
-    if (char === "\\" && /[!-/:-@[-`{-~]/.test(text[at + 1] ?? "")) {
-      plain += text[at + 1]
+  for (let at = 0; at < source.length; ) {
+    work.steps++
+    if (source[at] === "\\" && /[!-/:-@[-`{-~]/.test(source[at + 1] ?? "")) {
+      plain += source[at + 1]
       at += 2
       continue
     }
-    if (char === "\n") found = { end: at + 1, nodes: [{ type: "break" }] }
-    else if (char === "`") {
-      const to = text.indexOf("`", at + 1)
-      found = to > at + 1 ? { end: to + 1, nodes: [{ type: "code", text: text.slice(at + 1, to) }] } : null
-    } else if (char === "!" && text[at + 1] === "[") found = linkAt(text, at, true, depth)
-    else if (char === "[") found = linkAt(text, at, false, depth)
-    else if (char === "*" || char === "_" || char === "~") found = markedAt(text, at, depth)
-    else if (char === "<" || char === "h" || char === "H") found = addressAt(text, at)
+    const found = foundAt(on, at)
     if (found) {
       flush()
-      out.push(...found.nodes)
+      for (const node of found.nodes) out.push(node)
       at = found.end
-    } else {
-      plain += char
-      at++
-    }
+    } else plain += source[at++]
   }
   flush()
   return out

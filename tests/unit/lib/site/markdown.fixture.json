@@ -1,0 +1,786 @@
+{
+ "files": {
+  "blocks.ts": "0591cf0757cde417241827c5b49c7e175f473ec1f2483b4f6e522000daf7683f",
+  "inline.ts": "a918a98fa0730cd11b9d067f953febf53e23c481df073c559d5c462ff9409e1e",
+  "marks.ts": "7169c573defcbb368000f0ddb40f62c3e37ae43d70ca2b09a918a2addcdc72e2"
+ },
+ "heavy": [
+  "**a ",
+  "*a",
+  "_a ",
+  "**a**",
+  "***a ",
+  "~~a ",
+  "[",
+  "![",
+  "[a](",
+  "[a](<",
+  "[a](/b ",
+  "`a",
+  "\\*",
+  "<http://a ",
+  "https://... ",
+  "h",
+  "> ",
+  "- a\n",
+  "\n",
+  "- a\n\n* b\n\n",
+  "|",
+  "|a",
+  "a|\n",
+  "- - ",
+  "# ",
+  "#",
+  "```\n",
+  "1. a\n\n",
+  "   ",
+  "-|",
+  "*a **b ",
+  "(",
+  "]("
+ ],
+ "cases": [
+  {
+   "source": "***cả hai***",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "strong",
+       "children": [
+        {
+         "type": "em",
+         "children": [
+          {
+           "type": "text",
+           "text": "cả hai"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "**đậm *nghiêng***",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "strong",
+       "children": [
+        {
+         "type": "text",
+         "text": "đậm "
+        },
+        {
+         "type": "em",
+         "children": [
+          {
+           "type": "text",
+           "text": "nghiêng"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "*nghiêng **đậm***",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "em",
+       "children": [
+        {
+         "type": "text",
+         "text": "nghiêng "
+        },
+        {
+         "type": "strong",
+         "children": [
+          {
+           "type": "text",
+           "text": "đậm"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "Trong **7 ngày**, _nếu_ ~~sớm~~.\nGọi `*`",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "text": "Trong "
+      },
+      {
+       "type": "strong",
+       "children": [
+        {
+         "type": "text",
+         "text": "7 ngày"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": ", "
+      },
+      {
+       "type": "em",
+       "children": [
+        {
+         "type": "text",
+         "text": "nếu"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": " "
+      },
+      {
+       "type": "strike",
+       "children": [
+        {
+         "type": "text",
+         "text": "sớm"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "."
+      },
+      {
+       "type": "break"
+      },
+      {
+       "type": "text",
+       "text": "Gọi "
+      },
+      {
+       "type": "code",
+       "text": "*"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "2 * 3 * 4, ten_file_anh.png, 50% * , \\*sao\\*, **chưa đóng",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "text": "2 * 3 * 4, ten_file_anh.png, 50% * , *sao*, **chưa đóng"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "_một ten_file hai_",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "em",
+       "children": [
+        {
+         "type": "text",
+         "text": "một ten_file hai"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "[https://x.y](https://x.y)",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "link",
+       "href": "https://x.y",
+       "children": [
+        {
+         "type": "text",
+         "text": "https://x.y"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "[xem <https://x.y> và [b](/b)](/a)",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "link",
+       "href": "/a",
+       "children": [
+        {
+         "type": "text",
+         "text": "xem "
+        },
+        {
+         "type": "text",
+         "text": "https://x.y"
+        },
+        {
+         "type": "text",
+         "text": " và "
+        },
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "**[https://x.y](https://x.y)**",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "strong",
+       "children": [
+        {
+         "type": "link",
+         "href": "https://x.y",
+         "children": [
+          {
+           "type": "text",
+           "text": "https://x.y"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "[a](<https://ok.example/a>) [b](<https://ok.example/b> \"tên\") [c](/c \"tên (x)\")",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "link",
+       "href": "https://ok.example/a",
+       "children": [
+        {
+         "type": "text",
+         "text": "a"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": " "
+      },
+      {
+       "type": "link",
+       "href": "https://ok.example/b",
+       "children": [
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": " "
+      },
+      {
+       "type": "link",
+       "href": "/c",
+       "children": [
+        {
+         "type": "text",
+         "text": "c"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "[a](/b c) [d](<>) [e](<javascript:alert(1)>)",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "text",
+       "text": " "
+      },
+      {
+       "type": "text",
+       "text": "d"
+      },
+      {
+       "type": "text",
+       "text": " "
+      },
+      {
+       "type": "text",
+       "text": "e"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "[x](javascript:alert(1)) ![y](data:x) <javascript:x>",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": " "
+      },
+      {
+       "type": "text",
+       "text": "y"
+      },
+      {
+       "type": "text",
+       "text": " <javascript:x>"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "![Áo](/api/site-files/0f8fad5b-d9cb-469f-a165-70867728950e.png \"tên\") ![z](</api/site-files/0f8fad5b-d9cb-469f-a165-70867728950e.png>)",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "image",
+       "src": "/api/site-files/0f8fad5b-d9cb-469f-a165-70867728950e.png",
+       "alt": "Áo"
+      },
+      {
+       "type": "text",
+       "text": " "
+      },
+      {
+       "type": "image",
+       "src": "/api/site-files/0f8fad5b-d9cb-469f-a165-70867728950e.png",
+       "alt": "z"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "[![Áo](/api/site-files/0f8fad5b-d9cb-469f-a165-70867728950e.png)](/products)",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "link",
+       "href": "/products",
+       "children": [
+        {
+         "type": "image",
+         "src": "/api/site-files/0f8fad5b-d9cb-469f-a165-70867728950e.png",
+         "alt": "Áo"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "Xem https://a.vn/x?y=1. <https://b.vn> <mailto:a@b.vn>",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "text": "Xem "
+      },
+      {
+       "type": "link",
+       "href": "https://a.vn/x?y=1",
+       "children": [
+        {
+         "type": "text",
+         "text": "https://a.vn/x?y=1"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": ". "
+      },
+      {
+       "type": "link",
+       "href": "https://b.vn",
+       "children": [
+        {
+         "type": "text",
+         "text": "https://b.vn"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": " "
+      },
+      {
+       "type": "link",
+       "href": "mailto:a@b.vn",
+       "children": [
+        {
+         "type": "text",
+         "text": "mailto:a@b.vn"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "[[trong]](/a) [ngoặc] (đơn) [a][1]",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "link",
+       "href": "/a",
+       "children": [
+        {
+         "type": "text",
+         "text": "[trong]"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": " [ngoặc] (đơn) [a][1]"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "# Đầu #\n## Học C#\n###\n#không",
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 1,
+     "children": [
+      {
+       "type": "text",
+       "text": "Đầu"
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 2,
+     "children": [
+      {
+       "type": "text",
+       "text": "Học C#"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "text": "###"
+      },
+      {
+       "type": "break"
+      },
+      {
+       "type": "text",
+       "text": "#không"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "- a\n- b\n  - c\n\n\n3. d\n4. e",
+   "blocks": [
+    {
+     "type": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "a"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "b"
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "ordered": false,
+        "start": 1,
+        "items": [
+         [
+          {
+           "type": "paragraph",
+           "children": [
+            {
+             "type": "text",
+             "text": "c"
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "start": 3,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "d"
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "e"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "source": "> trích\n> - x",
+   "blocks": [
+    {
+     "type": "quote",
+     "children": [
+      {
+       "type": "paragraph",
+       "children": [
+        {
+         "type": "text",
+         "text": "trích"
+        }
+       ]
+      },
+      {
+       "type": "list",
+       "ordered": false,
+       "start": 1,
+       "items": [
+        [
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "text",
+            "text": "x"
+           }
+          ]
+         }
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "| A | B |\n|---|:-:|\n| 1 | 2 | 3 |\n| \\| |",
+   "blocks": [
+    {
+     "type": "table",
+     "head": [
+      [
+       {
+        "type": "text",
+        "text": "A"
+       }
+      ],
+      [
+       {
+        "type": "text",
+        "text": "B"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "type": "text",
+         "text": "1"
+        }
+       ],
+       [
+        {
+         "type": "text",
+         "text": "2"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "type": "text",
+         "text": "|"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "source": "a | b\nc | d",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "text": "a | b"
+      },
+      {
+       "type": "break"
+      },
+      {
+       "type": "text",
+       "text": "c | d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "source": "```\n**x**\n```\n---\n~~~\nmở",
+   "blocks": [
+    {
+     "type": "code",
+     "text": "**x**"
+    },
+    {
+     "type": "rule"
+    },
+    {
+     "type": "code",
+     "text": "mở"
+    }
+   ]
+  },
+  {
+   "source": "<b>html</b>\r\n\tthụt",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "text": "<b>html</b>"
+      },
+      {
+       "type": "break"
+      },
+      {
+       "type": "text",
+       "text": "thụt"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
