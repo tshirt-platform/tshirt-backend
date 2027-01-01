@@ -40,14 +40,16 @@ function reduced(items: ContextLine[], tier: Adjustment[]): ContextLine[] {
  * Medusa applies the promotion with the largest number first, be it dong or percent, so a code would come before or
  * after the discount by quantity depending on its size. Here the discount by quantity is always worked out first and
  * everything else on what it leaves. When the shop does not combine them, the one that takes more off counts.
+ * `atLeast` is a number of pieces an order already earned its discount with.
  */
 export async function withTierFirst<A extends object>(
   codes: string[], context: DiscountContext, combine: () => Promise<boolean>,
-  compute: (codes: string[], context: DiscountContext) => Promise<A[]>
+  compute: (codes: string[], context: DiscountContext) => Promise<A[]>, atLeast = 0
 ): Promise<A[]> {
   const items = context.items ?? []
   const bare = items.map((line) => ({ ...line, adjustments: undefined }))
-  const tier = (await compute([], { ...context, shipping_methods: [], items: bare, ...countItems(items) }))
+  const pieces = Math.max(countItems(items)[COUNT], atLeast)
+  const tier = (await compute([], { ...context, shipping_methods: [], items: bare, [COUNT]: pieces }))
     .filter((a) => isAdd(a as Adjustment) && isTierCode((a as Adjustment).code))
 
   const others = codes.filter((code) => !isTierCode(code))
