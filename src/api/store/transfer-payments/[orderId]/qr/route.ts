@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { refuse } from "../../../../../lib/refusal"
 import { transferPageOf } from "../../../../../lib/transfer/public-route"
 
 const MAX_BYTES = 2 * 1024 * 1024
@@ -12,7 +13,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   if (!page) return
   const picture = page.transfer && (await fetchPicture(page.transfer.qr_url))
   if (!picture) {
-    res.status(page.transfer ? 502 : 404).json({ message: "Không lấy được ảnh QR lúc này" })
+    refuse(res, page.transfer ? 502 : 404, { code: "qr_unavailable", message: "Không lấy được ảnh QR lúc này" })
     return
   }
   res.setHeader("Content-Type", "image/png")

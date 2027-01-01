@@ -4,14 +4,16 @@ import { Row, TextField } from "../../../components/content/fields"
 import { Card, Shell } from "../../../components/content/Shell"
 import { useGroups } from "../../../components/content/useGroups"
 
-const GROUPS = ["status", "delivery"] as const
+const GROUPS = ["status", "delivery", "selling"] as const
 const USUAL = { min_days: 3, max_days: 5 }
 const SUGGESTION = "Cửa hàng nghỉ tới hết ngày …, bạn quay lại đặt sau nhé."
 
-const Days = ({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (n: number) => void }) => (
+type NumberProps = { id: string; label: string; value: number; onChange: (n: number) => void; digits?: number }
+
+const NumberField = ({ id, label, value, onChange, digits = 2 }: NumberProps) => (
   <div className="flex items-center gap-x-2">
     <Label htmlFor={id} size="small">{label}</Label>
-    <div className="w-14"><Input id={id} inputMode="numeric" value={String(value)} onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, "").slice(0, 2)))} /></div>
+    <div className={digits > 2 ? "w-20" : "w-14"}><Input id={id} inputMode="numeric" value={String(value)} onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, "").slice(0, digits)))} /></div>
   </div>
 )
 
@@ -21,7 +23,7 @@ const StatusPage = () => {
   return (
     <Shell
       title="Mở bán và giao hàng"
-      text="Khách có đặt hàng được không, và bao lâu thì nhận được áo."
+      text="Cửa hàng có nhận đơn không, giao trong bao lâu, và khách đặt được bao nhiêu."
       editing={{ ...editing, ready: draft !== null }}
       actions={open === undefined ? null : <Badge color={open ? "green" : "orange"}>{open ? "Đang nhận đơn" : "Đang ngừng nhận đơn"}</Badge>}
     >
@@ -44,11 +46,15 @@ const StatusPage = () => {
             </Row>
             {draft.delivery.promised && (
               <div className="flex flex-wrap items-center gap-3">
-                <Days id="days-min" label="Từ" value={draft.delivery.promised.min_days} onChange={(min_days) => change("delivery", { promised: { ...USUAL, ...draft.delivery.promised, min_days } })} />
-                <Days id="days-max" label="đến" value={draft.delivery.promised.max_days} onChange={(max_days) => change("delivery", { promised: { ...USUAL, ...draft.delivery.promised, max_days } })} />
+                <NumberField id="days-min" label="Từ" value={draft.delivery.promised.min_days} onChange={(min_days) => change("delivery", { promised: { ...USUAL, ...draft.delivery.promised, min_days } })} />
+                <NumberField id="days-max" label="đến" value={draft.delivery.promised.max_days} onChange={(max_days) => change("delivery", { promised: { ...USUAL, ...draft.delivery.promised, max_days } })} />
                 <Text size="small">ngày làm việc</Text>
               </div>
             )}
+          </Card>
+          <Card title="Đặt hàng" text="Giới hạn trên trang cửa hàng.">
+            <NumberField id="max-quantity" label="Số lượng tối đa của một món trong giỏ" digits={5} value={draft.selling.max_quantity} onChange={(max_quantity) => change("selling", { max_quantity })} />
+            <NumberField id="per-page" label="Số sản phẩm trên một trang danh sách" value={draft.selling.per_page} onChange={(per_page) => change("selling", { per_page })} />
           </Card>
         </>
       )}

@@ -2,6 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { DISCOUNT_FIELDS } from "../../../lib/discounts/order"
 import { clientKey, createRateLimiter } from "../../../lib/rate-limit"
+import { askedTooOften, refuse, TOO_MANY } from "../../../lib/refusal"
 import { loadPayment } from "../../../lib/transfer/payment"
 import { parseOrderRef, sameEmail, toTrackingView, type JobInput, type OrderInput } from "../../../lib/order-tracking/lookup"
 
@@ -29,17 +30,12 @@ const FIELDS = [
  * to find out which orders exist.
  */
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
-  const verdict = limiter.hit(clientKey(req))
-  if (!verdict.allowed) {
-    res.setHeader("Retry-After", String(verdict.retryAfterSeconds))
-    res.status(429).json({ message: "Thử quá nhiều lần, vui lòng đợi ít phút rồi thử lại" })
-    return
-  }
+  if (askedTooOften(res, limiter.hit(clientKey(req)), TOO_MANY)) return
 
   const body = bodySchema.safeParse(req.body)
   const ref = body.success ? parseOrderRef(body.data.order) : null
   if (!body.success || !ref) {
-    res.status(400).json({ message: "Nhập mã đơn hàng và email đã dùng khi đặt hàng" })
+    refuse(res, 400, { code: "order_lookup_incomplete", message: "Nhập mã đơn hàng và email đã dùng khi đặt hàng" })
     return
   }
 
@@ -53,7 +49,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   const order = data[0] as unknown as OrderInput | undefined
 
   if (!order || !sameEmail(order.email, body.data.email)) {
-    res.status(404).json({ message: "Không tìm thấy đơn hàng khớp với mã và email này" })
+    refuse(res, 404, { code: "order_not_found", message: "Không tìm thấy đơn hàng khớp với mã và email này" })
     return
   }
 
