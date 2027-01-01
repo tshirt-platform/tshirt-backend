@@ -1,7 +1,7 @@
 import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 import type { Readable } from "node:stream"
-import { trimSlash, type FileStore } from "./storage"
+import { trimSlash, type FileStore, type StoredFile } from "./storage"
 
 /** The directory Medusa serves under /static */
 export const localRoot = (): string => path.join(process.cwd(), "static")
@@ -68,5 +68,15 @@ export class LocalDesignStorage implements FileStore {
     const folder = this.resolve(prefix)
     const found = (await orNull(() => readdir(folder, { withFileTypes: true }))) ?? []
     return found.filter((f) => f.isFile()).map((f) => `${trimSlash(prefix)}/${f.name}`)
+  }
+
+  async *browse(prefix: string): AsyncGenerator<StoredFile> {
+    const folder = trimSlash(prefix)
+    for (const entry of (await orNull(() => readdir(this.resolve(folder), { withFileTypes: true }))) ?? []) {
+      const key = `${folder}/${entry.name}`
+      if (entry.isDirectory()) yield* this.browse(key)
+      const found = entry.isFile() ? await orNull(() => stat(this.resolve(key))) : null
+      if (found) yield { key, size: found.size, modified: found.mtime }
+    }
   }
 }
