@@ -92,6 +92,11 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
         "Chưa làm nét được ảnh AI trong hình, nên in khổ lớn sẽ hơi mờ.",
         "Cửa hàng chờ ít phút rồi tải lại gói này. Vẫn còn báo thì in thử 1 cái và so với ảnh mẫu."
       )
+    case "outline_soft":
+      return text(
+        "Ảnh AI đã được làm nét bên trong, nhưng viền của nó nằm chồng với hình khác nên có thể còn hơi mờ.",
+        "In thử 1 cái và so viền ảnh với ảnh mẫu. Tải lại gói này không làm viền nét hơn."
+      )
     case "lettering_unsure":
       return text(
         "Ảnh AI đã được làm nét, nhưng chữ hay hình có màu gần trùng với ảnh nằm dưới có thể bị mất nét.",

@@ -64,7 +64,7 @@ describe("buildPrintPackage", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("busy"))
   })
 
-  it.each([["lettering_unsure"], ["not_sharpened"]] as const)("passes on that it is %s", async (problem) => {
+  it.each([["lettering_unsure"], ["outline_soft"], ["not_sharpened"]] as const)("passes on that it is %s", async (problem) => {
     const pkg = await build({ fetchFile: withPicture, sharpen: async (artwork) => ({ artwork, problem }) })
     expect(JSON.parse(strFromU8(unzipSync(pkg.bytes)["spec.json"])).warnings).toEqual([expect.objectContaining({ code: problem })])
   })

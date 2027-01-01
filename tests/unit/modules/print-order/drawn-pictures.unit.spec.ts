@@ -1,4 +1,4 @@
-import { drawnPictures, sharpenDrawn, sharpenSeconds, type DrawnPicture, type Place } from "../../../../src/modules/print-order/drawn-pictures"
+import { drawnPictures, problemOf, sharpenDrawn, sharpenSeconds, type DrawnPicture, type Place } from "../../../../src/modules/print-order/drawn-pictures"
 
 const node = { type: "Image", drawn: true, src: "embedded:0", left: 400, top: 200, width: 100, height: 50, scaleX: 4, scaleY: 4 }
 const scene = (...objects: unknown[]) =>
@@ -76,5 +76,9 @@ describe("AI pictures in a saved design", () => {
   })
   it("get a sensible time from the environment", () =>
     expect([undefined, "", "25", "nope", "0", "9999"].map((v) => sharpenSeconds(v))).toEqual([40, 40, 25, 40, 40, 40]))
+  it("know what the renderer says", () =>
+    expect(["sharp", "part", "doubt", "left", "constructor", null].map(problemOf)).toEqual([
+      null, "outline_soft", "lettering_unsure", "not_sharpened", "not_sharpened", "not_sharpened",
+    ]))
   it("need a scene that can be read", () => expect(() => drawnPictures(Buffer.from("nope"))).toThrow())
 })
