@@ -1,5 +1,5 @@
 import { LOST_AFTER_MS, type Job } from "../../modules/ai-picture/service"
-import { FAILURE_MESSAGE, isFailure } from "./messages"
+import { FAILURES, isFailure } from "./messages"
 
 export interface PictureJobView {
   id: string
@@ -8,12 +8,14 @@ export interface PictureJobView {
   pictures: number
   /** What went wrong, in the customer's words */
   message: string | null
+  /** The same for the store, which has its own text for it */
+  code: string | null
 }
 
 /** A job whose server went away would otherwise be waited for forever */
 export function viewJob(job: Job, now = Date.now()): PictureJobView {
   const lost = job.status === "running" && now - new Date(job.created_at).getTime() > LOST_AFTER_MS
   const status = lost ? "failed" : job.status
-  const failure = isFailure(job.failure) ? job.failure : "lost"
-  return { id: job.id, status, pictures: status === "done" ? (job.files?.length ?? 0) : 0, message: status === "failed" ? FAILURE_MESSAGE[failure] : null }
+  const problem = status === "failed" ? FAILURES[isFailure(job.failure) ? job.failure : "lost"] : null
+  return { id: job.id, status, pictures: status === "done" ? (job.files?.length ?? 0) : 0, message: problem?.message ?? null, code: problem?.code ?? null }
 }

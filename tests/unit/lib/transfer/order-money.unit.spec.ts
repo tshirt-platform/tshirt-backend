@@ -88,9 +88,9 @@ describe("paymentRefusal", () => {
     expect(check(cart("pp_system_default", { currency_code: "usd" }))).toBeNull()
   })
   it("refuses a way that is off, another currency, and a deposit that is not the one shown", () => {
-    expect(check(cart("pp_sepay_full"), ["cod"])).toContain("không dùng được")
-    expect(check(cart("pp_sepay_full", { currency_code: "usd" }))).toContain("tiền Việt Nam")
-    expect(check(cart("pp_sepay_deposit", { metadata: { deposit_percent: 30 } }))).toContain("50%")
+    expect(check(cart("pp_sepay_full"), ["cod"])?.code).toBe("pay_method_off")
+    expect(check(cart("pp_sepay_full", { currency_code: "usd" }))?.code).toBe("transfer_vnd_only")
+    expect(check(cart("pp_sepay_deposit", { metadata: { deposit_percent: 30 } }))).toMatchObject({ code: "deposit_changed", message: expect.stringContaining("50%"), values: { percent: 50 } })
     expect(check(cart("pp_sepay_full", { metadata: { deposit_percent: 30 } }))).toBeNull()
   })
   it("does not stand in the way of asking for an order again", () => {

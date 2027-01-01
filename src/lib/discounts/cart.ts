@@ -1,6 +1,7 @@
 import { Modules } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import type ShopPromotionService from "../../modules/shop-promotion/service"
+import type { Refused } from "../refusal"
 import type { Adjustment } from "./compute"
 
 export type Scope = Pick<MedusaContainer, "resolve">
@@ -76,14 +77,14 @@ export function sameDiscounts(cart: DiscountCart, now: Adjustment[]): boolean {
   return held.size === due.size && [...held].every(([k, n]) => Math.abs(n - (due.get(k) ?? 0)) < 0.5)
 }
 
-const CHANGED = "Mức giảm giá của đơn vừa thay đổi. Hãy xem lại số tiền rồi đặt hàng lần nữa."
+const CHANGED: Refused = { code: "discount_changed", message: "Mức giảm giá của đơn vừa thay đổi. Hãy xem lại số tiền rồi đặt hàng lần nữa." }
 
 /**
- * Why a cart may not become an order with the discounts it carries, in the customer's words. Medusa works promotions
+ * Why a cart may not become an order with the discounts it carries. Medusa works promotions
  * out when a cart changes and not when it is completed, so a code that ran out or a discount by quantity the shop
  * has changed since would still count. For the `validate` hook of completeCartWorkflow.
  */
-export async function discountRefusal(scope: Scope, cartId: string): Promise<string | null> {
+export async function discountRefusal(scope: Scope, cartId: string): Promise<Refused | null> {
   const cart = await loadCart(scope, cartId)
   // Completing again returns the order that exists already
   if (!cart || cart.completed_at) return null

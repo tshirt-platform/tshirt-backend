@@ -6,7 +6,7 @@ import { fillPlaceholders } from "../../../../lib/site/placeholders"
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const page = await pagesOf(req.scope).find({ slug: req.params.slug, published: true })
   if (!page) {
-    res.status(404).json({ message: "Không tìm thấy trang này" })
+    res.status(404).json({ code: "page_not_found", message: "Không tìm thấy trang này" })
     return
   }
   const { groups } = await loadSite(req.scope)

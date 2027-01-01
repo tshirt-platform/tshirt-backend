@@ -1,14 +1,14 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { MedusaError } from "@medusajs/framework/utils"
 import { completeCartWorkflow } from "@medusajs/medusa/core-flows"
 import { discountRefusal } from "../../lib/discounts/cart"
+import { refusedError, type Refused } from "../../lib/refusal"
 import { loadGroup } from "../../lib/site/load"
 import { closedRefusal } from "../../lib/site/opening"
 import { paymentRefusal, type CompletedCart } from "../../lib/transfer/checkout"
 import { loadSettings } from "../../lib/transfer/deps"
 
-/** Says why this cart may not become an order, in the customer's words, or null */
-type Check = (cart: CompletedCart & { id: string }, container: MedusaContainer) => Promise<string | null>
+/** Says why this cart may not become an order, or null */
+type Check = (cart: CompletedCart & { id: string }, container: MedusaContainer) => Promise<Refused | null>
 
 const isOpen: Check = async (cart, container) => closedRefusal(cart, await loadGroup(container, "status"))
 
@@ -25,6 +25,6 @@ const CHECKS: Check[] = [isOpen, paysAsOffered, discountsStillHold]
 completeCartWorkflow.hooks.validate(async ({ cart }, { container }) => {
   for (const check of CHECKS) {
     const refusal = await check(cart as CompletedCart & { id: string }, container)
-    if (refusal) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, refusal)
+    if (refusal) throw refusedError(refusal)
   }
 })

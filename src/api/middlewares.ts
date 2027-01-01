@@ -1,9 +1,26 @@
-import { defineMiddlewares, authenticate } from "@medusajs/framework/http"
+import {
+  authenticate, defineMiddlewares, errorHandler,
+  type MedusaNextFunction, type MedusaRequest, type MedusaResponse,
+} from "@medusajs/framework/http"
 import { refusePromoCodes } from "../lib/discounts/one-door"
+import { valuesOf } from "../lib/refusal"
 
 const adminAuth = authenticate("user", ["session", "bearer"])
 
+const medusaAnswer = errorHandler()
+
+/** Medusa's own answer, which drops the values a refusal from a workflow carries for the store's text */
+function answerWithValues(error: unknown, req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction): void {
+  const values = valuesOf(error)
+  if (values) {
+    const json = res.json.bind(res)
+    res.json = (body: object) => json({ ...body, values })
+  }
+  medusaAnswer(error, req, res, next)
+}
+
 export default defineMiddlewares({
+  errorHandler: answerWithValues,
   routes: [
     {
       matcher: "/admin/print-orders*",

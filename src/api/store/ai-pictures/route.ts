@@ -2,12 +2,12 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { BOT_SECRET, isPerson } from "../../../lib/ai-pictures/bot-check"
 import { addressMark, loadSettings, pictureJobs } from "../../../lib/ai-pictures/deps"
 import { drawPictures } from "../../../lib/ai-pictures/draw"
-import { FAILURE_MESSAGE, REFUSAL_MESSAGE } from "../../../lib/ai-pictures/messages"
-import { brandIn, printPrompt, requestSchema } from "../../../lib/ai-pictures/prompt"
+import { FAILURES, REFUSALS } from "../../../lib/ai-pictures/messages"
+import { brandIn, printPrompt, requestProblem, requestSchema } from "../../../lib/ai-pictures/prompt"
 import { dayStart, networkDaily } from "../../../lib/ai-pictures/settings"
 import { viewJob } from "../../../lib/ai-pictures/view"
 import { clientKey } from "../../../lib/rate-limit"
-import { firstMessage } from "../../admin/print-board/validators"
+import { refuse } from "../../../lib/refusal"
 
 /** Many phones share one address on a mobile network, so this is well above what one person does */
 const ADDRESS_HOURLY = 12
@@ -25,24 +25,28 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const body = requestSchema.safeParse(req.body ?? {})
   if (!body.success) {
-    res.status(400).json({ message: firstMessage(body.error) })
+    refuse(res, 400, requestProblem(body.error))
     return
   }
   const { request_key, visitor, prompt, cloth, bot_token } = body.data
   const { settings, secrets, ready } = await loadSettings(req.scope)
   if (!ready) {
-    res.status(503).json({ message: FAILURE_MESSAGE.bad_key })
+    refuse(res, 503, FAILURES.bad_key)
     return
   }
   const brand = brandIn(prompt)
   if (brand) {
-    res.status(400).json({ message: `Không tạo được hình có “${brand}” vì đó là thương hiệu hoặc nhân vật có bản quyền. Hãy mô tả hình của riêng bạn.` })
+    refuse(res, 400, {
+      code: "ai_brand",
+      message: `Không tạo được hình có “${brand}” vì đó là thương hiệu hoặc nhân vật có bản quyền. Hãy mô tả hình của riêng bạn.`,
+      values: { brand },
+    })
     return
   }
   const warn = (message: string) => req.scope.resolve("logger").warn(`AI pictures: ${message}`)
   const secret = settings.bot_site_key ? secrets[BOT_SECRET] : undefined
   if (secret && !(await isPerson(secret, bot_token, warn))) {
-    res.status(403).json({ message: "Chưa xác nhận được bạn không phải là máy. Hãy bấm Vẽ ảnh lần nữa, hoặc tải lại trang." })
+    refuse(res, 403, { code: "ai_not_a_person", message: "Chưa xác nhận được bạn không phải là máy. Hãy bấm Vẽ ảnh lần nữa, hoặc tải lại trang." })
     return
   }
   const count = settings.per_request
@@ -54,7 +58,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     }
   )
   if ("refusal" in claimed) {
-    res.status(429).json({ message: REFUSAL_MESSAGE[claimed.refusal] })
+    refuse(res, 429, REFUSALS[claimed.refusal])
     return
   }
   if (claimed.fresh) void drawPictures(req.scope, claimed.job, ready, { prompt: printPrompt({ prompt, cloth }), count })
