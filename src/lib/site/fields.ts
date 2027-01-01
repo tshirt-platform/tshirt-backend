@@ -1,10 +1,8 @@
 import { z } from "zod"
+import { hasBroken } from "./characters"
 import { isSiteFileUrl } from "./file-names"
 import { isHttps, isSiteHref } from "./links"
 import { markdownProblem } from "./markdown-check"
-
-/** Characters a database or a page cannot hold: control characters, and halves of an emoji */
-const BROKEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]|\p{Surrogate}/u
 
 interface Options {
   required?: boolean
@@ -18,7 +16,7 @@ export const words = (label: string, max: number, { required = false, lines = fa
     .trim()
     .min(required ? 1 : 0, `Thiếu ${label}.`)
     .max(max, `Phần “${label}” dài tối đa ${max} ký tự.`)
-    .refine((v) => !BROKEN.test(v), `Phần “${label}” có ký tự lạ.`)
+    .refine((v) => !hasBroken(v), `Phần “${label}” có ký tự lạ.`)
     .refine((v) => lines || !/[\r\n]/.test(v), `Phần “${label}” chỉ được một dòng.`)
 
 export const flag = (label: string) => z.boolean({ required_error: `Thiếu trạng thái ${label}.`, invalid_type_error: `Trạng thái ${label} không hợp lệ.` })
