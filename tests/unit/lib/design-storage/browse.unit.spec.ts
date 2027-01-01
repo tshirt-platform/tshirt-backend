@@ -1,5 +1,5 @@
 import type { S3Client } from "@aws-sdk/client-s3"
-import { S3DesignStorage } from "../../../../src/lib/design-storage"
+import { S3DesignStorage, type StoredFile } from "../../../../src/lib/design-storage"
 
 describe("browsing a bucket", () => {
   it("goes through every page, and says so when a file has no date", async () => {
@@ -14,7 +14,7 @@ describe("browsing a bucket", () => {
         return pages[asked.length - 1]
       },
     } as unknown as S3Client
-    const found = []
+    const found: StoredFile[] = []
     for await (const f of new S3DesignStorage({ bucket: "b", region: "r" }, client).browse("designs/")) found.push(f)
     expect(asked).toEqual([undefined, "next"])
     expect(found).toEqual([
