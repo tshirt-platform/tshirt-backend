@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { flag, maybeHttps, picture, siteHref, words } from "./fields"
 import { HEADING_FONTS } from "./fonts"
+import { MAX_FOOTER, MAX_HEADER } from "./limits"
 import { sectionsSchema } from "./sections"
 
 const color = (label: string) =>
@@ -8,8 +9,6 @@ const color = (label: string) =>
     .regex(/^#[0-9a-f]{6}$/i, `Mã của ${label} phải có dạng #rrggbb.`).transform((v) => v.toLowerCase())
 
 const link = z.object({ label: words("chữ trong menu", 40, { required: true }), href: siteHref("menu") })
-export const MAX_HEADER = 8
-export const MAX_FOOTER = 16
 
 const days = (label: string) => {
   const error = `${label} phải là số nguyên từ 0 đến 60.`

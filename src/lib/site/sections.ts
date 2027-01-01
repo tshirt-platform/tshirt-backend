@@ -1,11 +1,10 @@
 import { z } from "zod"
 import { flag, markdown, maybeHref, picture, words } from "./fields"
+import { MAX_CUSTOM, MAX_QUESTIONS } from "./limits"
 
 /** Each of them is drawn by the store in its own way, so there is exactly one of each */
 export const BUILT_IN = ["hero", "on_people", "products", "templates", "process", "prices", "questions", "closing"] as const
 export type BuiltIn = (typeof BUILT_IN)[number]
-export const MAX_CUSTOM = 20
-export const MAX_QUESTIONS = 30
 /** Each step has a 3D scene of its own, so their number is fixed */
 export const STEPS = 6
 /** The id of a section the shop added */
