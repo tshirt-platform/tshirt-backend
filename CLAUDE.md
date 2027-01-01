@@ -354,6 +354,33 @@ Ready-made designs customers start from, edited on the "Mẫu thiết kế" page
 - The first seven come from `src/migration-scripts/seed-design-templates.ts` (once per database; deleted ones stay deleted). Their pictures are in `assets/`, which `pnpm build` copies into the build: a bare `medusa build` leaves them out
 - Orders and saved designs carry their own copy and do not depend on a template
 
+## Site Content
+
+Everything the store says and looks like, edited on the "Nội dung" pages (`src/admin/routes/content/`). Nothing of it belongs in code.
+
+| Method | Route | Action |
+|---|---|---|
+| GET | `/store/site` | Name, colours, contact, menus, home page, changed texts and the list of published pages |
+| GET | `/store/pages/:slug` | One published page, with `{dien_thoai}` and the like filled in |
+| GET | `/store/site-files/:name`, `/site-files/:name` | An uploaded picture. Medusa wants the publishable key under `/store`; the other one is for browsers |
+| GET, PUT | `/admin/site`, `/admin/site/:group` | All settings; save one group (brand, seo, status, delivery, contact, menus, home) |
+| GET, PUT | `/admin/site/texts` | The store's own texts (asked from its `/api/texts-catalog`, found through `STORE_CORS`) and the shop's wordings |
+| POST | `/admin/site/files?use=` | Upload a picture (raw body): logo, favicon, share, content. SVG is refused |
+| GET, POST, DELETE, PUT | `/admin/content-pages[/:id]`, `/order` | Pages in markdown, their order |
+
+- One group = one row in `shop-settings` (`site_<group>`, `site_texts`), so groups never overwrite each other. Saving sends the
+  `version` the form was filled from; an outdated one answers 409. Rules are in `src/lib/site/groups.ts`, defaults in `defaults.ts`
+- A new field needs a default in `SITE_DEFAULTS`: `readGroup` fills it in for shops that saved before it existed
+- `ShopSettingsService.change()` replaces a value under a lock. `save()` merges it, so a key left out stays there
+- Links go through `links.ts` and markdown through `markdownProblem`; never accept an address that did not. Pictures are kept as
+  `/api/site-files/<name>` (the store's proxy); `adminPicture()` turns that into this server's address
+- Repeated from tshirt-store, change both: `markdown/` (the preview), `fonts.ts` (heading fonts), the anchors in `src/admin/lib/places.ts`
+- Closing the shop is refused on the server: `src/workflows/hooks/check-cart.ts`. Medusa takes one handler for that hook, so
+  anything else that may stop an order is added to its `CHECKS`
+- Starter pages come from `src/migration-scripts/seed-site-content.ts` (once per database). `[điền vào đây]` marks what only the
+  shop knows; the admin warns before such a page is published. Never write a promise on the shop's behalf there
+- Uploaded pictures are not cleaned up when nothing uses them any more
+
 ## AI Pictures
 
 A customer describes a picture in the editor, chooses one of a few and puts it on the shirt. Set up in Cài đặt > Tạo ảnh AI; off until then.
