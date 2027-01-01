@@ -2,6 +2,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { networkOf } from "../../../../../lib/ai-pictures/network"
 import { applyCode, removeCode } from "../../../../../lib/discounts/apply-code"
+import { PROBLEM } from "../../../../../lib/discounts/code-problem"
 import { clientKey, createRateLimiter } from "../../../../../lib/rate-limit"
 import { askedTooOften, refuse } from "../../../../../lib/refusal"
 
@@ -17,6 +18,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   const body = bodySchema.safeParse(req.body ?? {})
   if (!body.success) {
     refuse(res, 400, { code: "discount_empty", message: "Hãy nhập mã giảm giá." })
+    return
+  }
+  // No code holds these, and the database refuses to even look for some of them
+  if (/\p{Cc}/u.test(body.data.code)) {
+    refuse(res, 400, { code: "discount_unknown", message: PROBLEM.unknown })
     return
   }
   const result = await applyCode(req.scope, req.params.id, body.data.code)
