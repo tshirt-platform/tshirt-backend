@@ -28,6 +28,7 @@ export default defineMiddlewares({
     // Design files are raw bytes (PNG, JPEG or scene JSON) that the route reads and checks itself
     { matcher: "/store/designs/:designId/:side/:kind", method: ["PUT"], bodyParser: false },
     { matcher: "/admin/transfers*", middlewares: [adminAuth] },
+    { matcher: "/admin/ai-pictures*", middlewares: [adminAuth] },
     // Signed over its raw bytes, which the route reads itself
     { matcher: "/webhooks/sepay", method: ["POST"], bodyParser: false },
   ],

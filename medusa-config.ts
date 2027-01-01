@@ -28,6 +28,7 @@ module.exports = defineConfig({
     { resolve: "@medusajs/medusa/file", options: { providers: [{ resolve: "./src/modules/shop-file", id: "shop" }] } },
     { resolve: "./src/modules/design-template" },
     { resolve: "./src/modules/bank-transfer" },
+    { resolve: "./src/modules/ai-picture" },
     {
       resolve: "@medusajs/medusa/payment",
       options: {
