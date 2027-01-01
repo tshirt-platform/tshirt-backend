@@ -9,7 +9,7 @@ const claim = (over: Partial<Claim> = {}): Claim => {
   return { request_key: `key-${n}`, visitor: `visitor-${n}`, address: `address-${n}`, prompt: "mèo", provider: "stand-in", quality: "large", count: 2, ...over }
 }
 const limits = (over: Partial<Limits> = {}): Limits => ({
-  shopDaily: 100, customerDaily: 5, addressHourly: 12, atOnce: 50, dayStart: new Date(Date.now() - 3600_000), ...over,
+  shopDaily: 100, customerDaily: 5, addressDaily: 100, addressHourly: 12, atOnce: 50, dayStart: new Date(Date.now() - 3600_000), ...over,
 })
 
 jest.setTimeout(60_000)
@@ -51,6 +51,13 @@ moduleIntegrationTestRunner<AiPictureService>({
         expect(await refusal({ visitor: "me" })).toBe("still_running")
         await age(job.id, LOST_AFTER_MS + 1000)
         expect(await refusal({ visitor: "me" })).toBeNull()
+      })
+
+      it("keeps a network's day, counted in pictures, also for new visitors on it", async () => {
+        for (const charged of [0, 2]) await service.finish((await begin({ address: "home" })).id, { failure: "failed", charged })
+        expect(await refusal({ address: "home" }, { addressDaily: 3 })).toBe("network_limit")
+        expect(await refusal({ address: "elsewhere" }, { addressDaily: 3 })).toBeNull()
+        expect(await refusal({ address: "home" }, { addressDaily: 4 })).toBeNull()
       })
 
       it("counts a customer's day, and not what was free", async () => {

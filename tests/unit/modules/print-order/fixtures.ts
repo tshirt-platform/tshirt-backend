@@ -34,6 +34,7 @@ export const job: JobForSpec = {
   needs_underbase: true,
   placement: newPlacement,
   design_png_url: "https://s3/front.png",
+  design_json_url: "https://s3/front.json",
   preview_url: "https://s3/front.jpg",
 }
 

@@ -1,11 +1,12 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { Button, Container, Heading, InlineTip, Label, Skeleton, Switch, Text } from "@medusajs/ui"
+import { BotSection } from "../../../components/ai-pictures/BotSection"
 import { LimitsSection } from "../../../components/ai-pictures/LimitsSection"
 import { ServiceSection } from "../../../components/ai-pictures/ServiceSection"
 import { useAiPictureSettings } from "../../../components/ai-pictures/useAiPictureSettings"
 
 const AiPictureSettingsPage = () => {
-  const { view, draft, key, error, saving, changed, load, change, changeService, setKey, save } = useAiPictureSettings()
+  const { view, draft, key, botSecret, error, saving, changed, load, change, changeService, setKey, setBotSecret, save } = useAiPictureSettings()
   const none = view?.providers.length === 0
 
   return (
@@ -40,6 +41,7 @@ const AiPictureSettingsPage = () => {
           {view.problem && <InlineTip label="Lần tạo ảnh gần nhất bị lỗi" variant="error">{view.problem}</InlineTip>}
           <ServiceSection services={view.providers} draft={draft} keyText={key} onChange={change} onService={changeService} onKey={setKey} />
           <LimitsSection view={view} draft={draft} onChange={change} />
+          <BotSection stored={view.bot_secret} draft={draft} secret={botSecret} onChange={change} onSecret={setBotSecret} />
           {changed && (
             <div className="bg-ui-bg-base shadow-elevation-card-rest sticky bottom-3 flex items-center justify-end gap-x-3 rounded-lg px-4 py-3 md:px-6">
               <Text size="small" className="text-ui-fg-subtle">Có thay đổi chưa lưu</Text>

@@ -60,7 +60,7 @@ describe("buildPrintSpec", () => {
   })
 
   it("flags a legacy job that has no placement or garment data", () => {
-    const legacy = { id: "pj_9", order_id: "o", design_png_url: "https://s3/a.png" }
+    const legacy = { id: "pj_9", order_id: "o", design_png_url: "https://s3/a.png", design_json_url: "https://s3/a.json" }
     expect(codes({ job: legacy, report: null, hasProof: false })).toEqual([
       "no_placement", "no_size", "no_color", "underbase_unknown", "no_proof",
     ])

@@ -33,6 +33,7 @@ export const REFUSAL_MESSAGE: Record<Refusal, string> = {
   busy: FAILURE_MESSAGE.busy,
   shop_limit: "Hôm nay cửa hàng đã hết lượt tạo ảnh. Mời bạn quay lại vào ngày mai, hoặc chọn mẫu có sẵn.",
   customer_limit: "Bạn đã dùng hết lượt tạo ảnh hôm nay. Mời bạn quay lại vào ngày mai, hoặc chọn mẫu có sẵn.",
+  network_limit: "Mạng bạn đang dùng đã hết lượt tạo ảnh hôm nay. Mời bạn quay lại vào ngày mai, hoặc chọn mẫu có sẵn.",
   address_limit: "Mạng bạn đang dùng đã tạo ảnh nhiều lần trong một giờ qua. Hãy thử lại sau.",
 }
 

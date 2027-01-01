@@ -15,20 +15,23 @@ export interface AiPictureSettings {
   shop_daily: number
   /** Requests a day for one customer */
   customer_daily: number
+  /** Public half of the Cloudflare Turnstile keys; empty while the bot check is off */
+  bot_site_key: string
 }
 
 export const DEFAULT_SETTINGS: AiPictureSettings = {
-  enabled: false, provider: "", quality: "", per_request: 2, shop_daily: 100, customer_daily: 5,
+  enabled: false, provider: "", quality: "", per_request: 2, shop_daily: 100, customer_daily: 3, bot_site_key: "",
 }
 
 export function readSettings(value: Record<string, unknown> | null | undefined): AiPictureSettings {
   const v = value ?? {}
-  const text = (k: "provider" | "quality") => (typeof v[k] === "string" ? (v[k] as string) : "")
+  const text = (k: "provider" | "quality" | "bot_site_key") => (typeof v[k] === "string" ? (v[k] as string) : "")
   const count = (k: "per_request" | "shop_daily" | "customer_daily") =>
     Number.isInteger(v[k]) && (v[k] as number) > 0 ? (v[k] as number) : DEFAULT_SETTINGS[k]
   return {
     enabled: v.enabled === true, provider: text("provider"), quality: text("quality"),
     per_request: Math.min(MAX_PER_REQUEST, count("per_request")), shop_daily: count("shop_daily"), customer_daily: count("customer_daily"),
+    bot_site_key: text("bot_site_key"),
   }
 }
 
@@ -40,6 +43,13 @@ export interface Ready {
   quality: Quality
   key: string
 }
+
+/** One network may take this share of the shop's day, so that one person cannot use it up for everyone */
+const NETWORK_SHARE = 0.3
+
+/** Pictures a day from one network. Many phones share one, so never less than one customer may have */
+export const networkDaily = ({ shop_daily, customer_daily, per_request }: AiPictureSettings): number =>
+  Math.max(customer_daily * per_request, Math.ceil(shop_daily * NETWORK_SHARE))
 
 /** What is needed to draw, or null while the shop has not set it up or has it switched off */
 export function readyOf(settings: AiPictureSettings, secrets: Record<string, string>): Ready | null {

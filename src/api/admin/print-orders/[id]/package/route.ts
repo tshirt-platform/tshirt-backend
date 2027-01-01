@@ -1,5 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { DisallowedFileUrlError, fetchDesignFile } from "../../../../../modules/print-order/file-fetch"
+import { requestSharpen } from "../../../../../modules/print-order/drawn-pictures"
 import { itemNumber } from "../../../../../modules/print-order/file-names"
 import { loadOrderContext } from "../../../../../modules/print-order/order-context"
 import { buildPrintPackage } from "../../../../../modules/print-order/print-package"
@@ -41,6 +42,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       hold,
       fetchFile: (url) => fetchDesignFile(url),
       renderFiles: requestPrintFiles,
+      sharpen: requestSharpen,
       logger: req.scope.resolve("logger"),
     })
 

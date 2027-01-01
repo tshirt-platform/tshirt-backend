@@ -1,9 +1,10 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { BOT_SECRET } from "../../../../lib/ai-pictures/bot-check"
 import { pictureJobs, type Scope } from "../../../../lib/ai-pictures/deps"
 import { ADMIN_MESSAGE, isFailure } from "../../../../lib/ai-pictures/messages"
 import { providerOf, providers } from "../../../../lib/ai-pictures/providers"
 import type { Failure } from "../../../../lib/ai-pictures/provider"
-import { AI_PICTURE_SETTINGS, dayStart, monthStart, readSettings, secretName } from "../../../../lib/ai-pictures/settings"
+import { AI_PICTURE_SETTINGS, dayStart, monthStart, networkDaily, readSettings, secretName } from "../../../../lib/ai-pictures/settings"
 import { shopSettings } from "../../../../lib/transfer/deps"
 import type { Usage } from "../../../../modules/ai-picture/service"
 import { firstMessage } from "../../print-board/validators"
@@ -34,6 +35,9 @@ async function describe(scope: Scope) {
       /** How the stored key ends, never the key itself */
       key: saved?.secrets[secretName(id)] ?? null,
     })),
+    /** How the stored secret of the bot check ends */
+    bot_secret: saved?.secrets[BOT_SECRET] ?? null,
+    network_daily: networkDaily(readSettings(saved?.value)),
     locked: saved?.locked ?? false,
     today: sum(today),
     month: sum(month),
@@ -54,7 +58,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     res.status(400).json({ message: firstMessage(body.error) })
     return
   }
-  const { key, ...settings } = body.data
+  const { key, bot_secret, ...settings } = body.data
   const store = shopSettings(req.scope)
   const name = secretName(settings.provider)
   const saved = await store.describe(AI_PICTURE_SETTINGS)
@@ -63,6 +67,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     res.status(400).json({ message: "Muốn bật thì cần dán khoá API của dịch vụ trước." })
     return
   }
-  await store.save(AI_PICTURE_SETTINGS, { ...settings }, { [name]: key })
+  const hasSecret = bot_secret === undefined ? Boolean(saved?.secrets[BOT_SECRET]) && !saved?.locked : bot_secret !== null
+  if (settings.bot_site_key && !hasSecret) {
+    res.status(400).json({ message: "Chặn bot cần cả Site key và Secret key của Cloudflare Turnstile." })
+    return
+  }
+  await store.save(AI_PICTURE_SETTINGS, { ...settings }, { [name]: key, [BOT_SECRET]: bot_secret })
   res.json(await describe(req.scope))
 }
