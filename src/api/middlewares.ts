@@ -29,6 +29,14 @@ export default defineMiddlewares({
     { matcher: "/store/designs/:designId/:side/:kind", method: ["PUT"], bodyParser: false },
     { matcher: "/admin/transfers*", middlewares: [adminAuth] },
     { matcher: "/admin/ai-pictures*", middlewares: [adminAuth] },
+    { matcher: "/admin/site*", middlewares: [adminAuth] },
+    { matcher: "/admin/content-pages*", middlewares: [adminAuth] },
+    // A picture is sent as raw bytes
+    { matcher: "/admin/site/files", method: ["POST"], bodyParser: false },
+    // A long page, or a home page with many sections, passes the usual 100 KB
+    { matcher: "/admin/site/:group", method: ["PUT"], bodyParser: { sizeLimit: "2mb" } },
+    { matcher: "/admin/content-pages", method: ["POST"], bodyParser: { sizeLimit: "1mb" } },
+    { matcher: "/admin/content-pages/:id", method: ["POST"], bodyParser: { sizeLimit: "1mb" } },
     // Signed over its raw bytes, which the route reads itself
     { matcher: "/webhooks/sepay", method: ["POST"], bodyParser: false },
   ],
