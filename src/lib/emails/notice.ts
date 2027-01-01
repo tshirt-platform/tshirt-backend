@@ -1,9 +1,9 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { emailLog, loadEmails, type Scope } from "./deps"
-import { dueKinds } from "./due"
+import { dueEmails, remindUntil } from "./due"
 import { loadSnapshot } from "./order"
 import { flushEmails } from "./send"
-import { MAX_AGE_MS } from "./settings"
+import { isUnmigrated, sayUnmigrated } from "./unmigrated"
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -16,8 +16,8 @@ export async function noteOrder(scope: Scope, orderId: string, loaded?: Awaited<
   const { settings, since } = loaded ?? (await loadEmails(scope))
   if (!settings.enabled) return 0
   const order = await loadSnapshot(scope, orderId)
-  const kinds = order ? dueKinds(order, settings, since) : []
-  return kinds.length > 0 ? emailLog(scope).note(orderId, kinds) : 0
+  const due = order ? dueEmails(order, settings, since) : []
+  return due.length > 0 ? emailLog(scope).note(orderId, due) : 0
 }
 
 /**
@@ -26,7 +26,7 @@ export async function noteOrder(scope: Scope, orderId: string, loaded?: Awaited<
  */
 export async function orderChanged(scope: Scope, orderId: string): Promise<void> {
   // Not the container's logger: an error in here would end the whole server, as nobody waits for this promise
-  const later = (e: unknown) => console.error(`[emails] Those of order ${orderId} are left to the next round: ${reason(e)}`)
+  const later = (e: unknown) => isUnmigrated(e) ? sayUnmigrated() : console.error(`[emails] Those of order ${orderId} are left to the next round: ${reason(e)}`)
   try {
     if ((await noteOrder(scope, orderId)) > 0) void flushEmails(scope).catch(later)
   } catch (e) {
@@ -45,7 +45,7 @@ export async function sweepOrders(container: MedusaContainer, now = Date.now()):
   const { settings, since } = loaded
   if (!settings.enabled || !since.all) return 0
   const from = new Date(Math.max(now - 24 * 3600_000, Date.parse(since.all)))
-  const unpaid = new Date(now - 2 * MAX_AGE_MS)
+  const unpaid = new Date(now - remindUntil(settings))
   const { rows } = (await container.resolve("__pg_connection__").raw(CHANGED, [from, from, from, from, from, unpaid])) as { rows: { order_id: string }[] }
   let noted = 0
   for (const { order_id } of rows) {

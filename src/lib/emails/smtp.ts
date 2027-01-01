@@ -1,13 +1,10 @@
+import { isIP } from "node:net"
 import { createTransport } from "nodemailer"
+import { failureOf, SendFailure, TLS } from "./failures"
+import { checkedAddress } from "./mail-host"
 import type { Smtp } from "./settings"
 
-/** `setup`: nothing can be sent until the shop corrects something. `uncertain`: the mail may have gone out all the same */
-export type FailureKind = "setup" | "later" | "refused" | "uncertain"
-export class SendFailure extends Error {
-  constructor(readonly kind: FailureKind, message: string, readonly detail = "") {
-    super(message)
-  }
-}
+export { SendFailure }
 
 export interface Message {
   from: { name: string; address: string }
@@ -20,48 +17,25 @@ export interface Message {
   id: string
 }
 
-interface SmtpError {
-  code?: string
-  originalCode?: string
-  responseCode?: number
-  command?: string
-  syscall?: string
-  timeoutType?: string
-  message?: string
+/** An account, and the address of its server when that had to be checked first */
+export interface Mailbox {
+  smtp: Smtp
+  password: string
+  address: string | null
 }
 
-const text = (e: SmtpError): string => String(e.message ?? e).replace(/\s+/g, " ").slice(0, 300)
+export const openMailbox = async (smtp: Smtp, password: string): Promise<Mailbox> => ({ smtp, password, address: await checkedAddress(smtp.host) })
 
-/** Errors from before the message itself was handed over. Anything unknown is taken for a mail that may be gone */
-function beforeSending(e: SmtpError): boolean {
-  return ["connect", "getaddrinfo"].includes(e.syscall ?? "")
-    || ["CONNECT_TIMEOUT", "GREETING_TIMEOUT", "UPGRADE_TIMEOUT"].includes(e.timeoutType ?? "")
-}
+const quiet = () => undefined
 
-const TLS = "Không mở được kết nối mã hoá. Hãy thử đổi kiểu bảo mật: cổng 465 dùng SSL/TLS, cổng 587 dùng STARTTLS."
-const UNCERTAIN = "Mất kết nối giữa lúc gửi nên không rõ mail đã đi chưa."
-
-export function failureOf(error: unknown): SendFailure {
-  const e = error as SmtpError
-  const fail = (kind: FailureKind, message: string) => new SendFailure(kind, message, text(e))
-  if (e.code === "EAUTH") return fail("setup", "Máy chủ mail không nhận tên đăng nhập hoặc mật khẩu này.")
-  if (e.code === "EDNS") return fail("setup", "Không tìm thấy máy chủ mail này. Hãy kiểm tra lại tên máy chủ.")
-  if (e.code === "ETLS") return fail("setup", TLS)
-  if (e.responseCode) {
-    const said = `Máy chủ mail trả lời: ${text(e).replace(/^.*?(?=\b[45]\d\d[ -])/, "").slice(0, 160)}`
-    // Almost always a sender address or a domain that is not allowed to send yet
-    if (e.command === "MAIL FROM") return fail("setup", `Máy chủ mail không cho gửi từ địa chỉ này. ${said}`)
-    if (e.responseCode < 500) return fail("later", said)
-    return fail("refused", e.command === "RCPT TO" ? `Địa chỉ người nhận bị từ chối. ${said}` : said)
+function transportFor({ smtp, password, address }: Mailbox, onHandedOver: () => void = quiet) {
+  // The library has no event for it, but it reports the message as the last line when all of it is written
+  const info = (entry: unknown) => {
+    if ((entry as { tnx?: string } | null)?.tnx === "message") onHandedOver()
   }
-  if (e.code === "EENVELOPE") return fail("refused", "Địa chỉ email người nhận không hợp lệ.")
-  if (beforeSending(e)) return fail("setup", "Không kết nối được máy chủ mail. Hãy kiểm tra tên máy chủ, cổng và tường lửa của máy chủ web.")
-  return fail("uncertain", UNCERTAIN)
-}
-
-function transportFor(smtp: Smtp, password: string) {
   return createTransport({
-    host: smtp.host, port: smtp.port,
+    host: address ?? smtp.host, ...(address && !isIP(smtp.host) ? { tls: { servername: smtp.host } } : {}),
+    logger: { level: quiet, trace: quiet, debug: quiet, info, warn: quiet, error: quiet, fatal: quiet }, port: smtp.port,
     secure: smtp.security === "tls", requireTLS: smtp.security === "starttls", ignoreTLS: smtp.security === "none",
     auth: smtp.user ? { user: smtp.user, pass: password } : undefined,
     connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000, dnsTimeout: 10_000,
@@ -71,20 +45,23 @@ function transportFor(smtp: Smtp, password: string) {
 
 /** Connects and signs in, and sends nothing */
 export async function checkSmtp(smtp: Smtp, password: string): Promise<void> {
-  const transport = transportFor(smtp, password)
+  const transport = transportFor(await openMailbox(smtp, password))
   try {
     await transport.verify()
   } catch (e) {
-    const failure = failureOf(e)
-    // No mail was under way, whatever broke the connection
-    throw failure.kind === "uncertain" ? new SendFailure("setup", `Máy chủ mail ngắt kết nối giữa chừng. ${TLS}`, failure.detail) : failure
+    const failure = failureOf(e, false)
+    // Hanging up without a word is how most servers answer the wrong kind of encryption
+    throw failure.kind === "later" && !(e as { responseCode?: number }).responseCode ? new SendFailure("setup", `Máy chủ mail ngắt kết nối giữa chừng. ${TLS}`, failure.detail) : failure
   } finally {
     transport.close()
   }
 }
 
-export async function sendMessage(smtp: Smtp, password: string, message: Message): Promise<void> {
-  const transport = transportFor(smtp, password)
+export async function sendMessage(mailbox: Mailbox, message: Message): Promise<void> {
+  let handedOver = false
+  const transport = transportFor(mailbox, () => {
+    handedOver = true
+  })
   try {
     await transport.sendMail({
       from: message.from,
@@ -95,7 +72,7 @@ export async function sendMessage(smtp: Smtp, password: string, message: Message
       headers: { "Auto-Submitted": "auto-generated", "X-Auto-Response-Suppress": "All" },
     })
   } catch (e) {
-    throw failureOf(e)
+    throw failureOf(e, handedOver)
   } finally {
     transport.close()
   }

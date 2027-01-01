@@ -21,5 +21,5 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   const [{ settings }, brand] = await Promise.all([loadEmails(req.scope), loadBrand(req.scope)])
   const store = storeUrlOf(settings) ?? "https://example.com"
   const template = { subject: subject?.trim() || KIND_INFO[kind].subject, body: text?.trim() || KIND_INFO[kind].body }
-  res.json(compose(template, sampleOrder(store, kind), brand, store))
+  res.json(compose(template, sampleOrder(store, kind, brand), brand, store))
 }

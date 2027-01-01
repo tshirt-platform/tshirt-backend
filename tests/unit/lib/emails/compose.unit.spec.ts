@@ -3,7 +3,7 @@ import { KIND_INFO, KINDS } from "../../../../src/lib/emails/kinds"
 import type { Filled } from "../../../../src/lib/emails/markdown"
 import { shortWords } from "../../../../src/lib/emails/order"
 import { templateProblem } from "../../../../src/lib/emails/placeholders"
-import { DEFAULT_BRAND, readBrand } from "../../../../src/lib/shop-brand"
+import { DEFAULT_BRAND, readBrand, writeOrderNumber } from "../../../../src/lib/shop-brand"
 
 const STORE = "https://shop.example"
 const order = (values: Filled["values"], items: Filled["items"] = []): Filled => ({ values, items })
@@ -14,7 +14,7 @@ describe("the texts that come with the platform", () => {
     const { subject, body, placeholders } = KIND_INFO[kind]
     expect(templateProblem("subject", subject, placeholders)).toBeNull()
     expect(templateProblem("body", body, placeholders)).toBeNull()
-    const mail = compose({ subject, body }, sampleOrder(STORE, kind), DEFAULT_BRAND, STORE)
+    const mail = compose({ subject, body }, sampleOrder(STORE, kind, DEFAULT_BRAND), DEFAULT_BRAND, STORE)
     for (const part of [mail.subject, mail.html, mail.text]) expect(part).not.toMatch(/\{[a-z_]+\}|undefined|\*\*/)
   })
 })
@@ -70,6 +70,13 @@ describe("what a customer writes", () => {
 })
 
 describe("the shop's own looks", () => {
+  it("writes an order number as the store does, unless that names no order", () => {
+    const brand = readBrand(null, null, { "order.number": "DH-{number}" })
+    expect(writeOrderNumber(brand, 12)).toBe("DH-12")
+    expect(writeOrderNumber(readBrand(null, null, { "order.number": "Đơn của bạn" }), 12)).toBe("#12")
+    expect(sampleOrder(STORE, "paid", brand).values.ma_don).toBe("DH-128")
+    expect(sampleOrder(STORE, "new_order", brand).values.ma_don).toBe("#128")
+  })
   it("shows the logo from the store, and the name for one mail programs cannot draw", () => {
     const logo = "/api/site-files/0b8f6a40-0000-4000-8000-000000000000.png"
     expect(make("x", order({}), readBrand({ logo_url: logo }, null)).html).toContain(`src="${STORE}${logo}"`)

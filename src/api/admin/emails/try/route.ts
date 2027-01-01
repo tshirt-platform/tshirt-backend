@@ -8,7 +8,7 @@ import { smtpProblem } from "../../../../lib/emails/form"
 import { KINDS } from "../../../../lib/emails/kinds"
 import { senderOf } from "../../../../lib/emails/send"
 import { bodyOf, subjectOf } from "../../../../lib/emails/settings"
-import { SendFailure, sendMessage } from "../../../../lib/emails/smtp"
+import { openMailbox, SendFailure, sendMessage } from "../../../../lib/emails/smtp"
 import { createRateLimiter } from "../../../../lib/rate-limit"
 import { loadBrand } from "../../../../lib/shop-brand"
 
@@ -30,9 +30,9 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   const brand = await loadBrand(req.scope)
   const store = storeUrlOf(settings) ?? "https://example.com"
   const { kind, to } = body.data
-  const mail = compose({ subject: `[Gửi thử] ${subjectOf(settings, kind)}`, body: bodyOf(settings, kind) }, sampleOrder(store, kind), brand, store)
+  const mail = compose({ subject: `[Gửi thử] ${subjectOf(settings, kind)}`, body: bodyOf(settings, kind) }, sampleOrder(store, kind, brand), brand, store)
   try {
-    await sendMessage(settings.smtp, password, { ...senderOf(loaded, brand), to, id: `<try.${randomUUID()}@${settings.from_address.split("@")[1]}>`, ...mail })
+    await sendMessage(await openMailbox(settings.smtp, password), { ...senderOf(loaded, brand), to, id: `<try.${randomUUID()}@${settings.from_address.split("@")[1]}>`, ...mail })
     res.json({ ok: true, message: `Đã gửi tới ${to}. Nếu không thấy, hãy xem cả mục Spam.` })
   } catch (e) {
     if (!(e instanceof SendFailure)) throw e
