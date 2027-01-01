@@ -1,12 +1,13 @@
 import { strFromU8, strToU8, unzipSync } from "fflate"
 import { buildPrintPackage } from "../../../../src/modules/print-order/print-package"
 import { readPrintFiles } from "../../../../src/modules/print-order/render-files"
+import type { Sharpen } from "../../../../src/modules/print-order/drawn-pictures"
 import { job, renderZip, report } from "./fixtures"
 
 const context = { orderNo: "1001", title: "T-shirt Basic", config: null }
 const plain = JSON.stringify({ objects: [{ type: "lettering" }] })
 const fetchFile = jest.fn(async (url: string) => strToU8(url.endsWith(".json") ? plain : `bytes of ${url}`))
-const sharpen = jest.fn(async () => strToU8("SHARP"))
+const sharpen = jest.fn(async (): ReturnType<Sharpen> => ({ artwork: strToU8("SHARP"), problem: null }))
 const renderFiles = jest.fn(async () => readPrintFiles(renderZip()))
 const build = (over: Partial<Parameters<typeof buildPrintPackage>[0]> = {}) =>
   buildPrintPackage({ context, itemNo: 1, job, fetchFile, renderFiles, sharpen, ...over })
@@ -61,6 +62,18 @@ describe("buildPrintPackage", () => {
     expect(renderFiles).toHaveBeenCalledWith(strToU8("SOFT"), expect.anything())
     expect(JSON.parse(strFromU8(unzipSync(pkg.bytes)["spec.json"])).warnings).toEqual([expect.objectContaining({ code: "not_sharpened" })])
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("busy"))
+  })
+
+  it.each([["lettering_unsure"], ["not_sharpened"]] as const)("passes on that it is %s", async (problem) => {
+    const pkg = await build({ fetchFile: withPicture, sharpen: async (artwork) => ({ artwork, problem }) })
+    expect(JSON.parse(strFromU8(unzipSync(pkg.bytes)["spec.json"])).warnings).toEqual([expect.objectContaining({ code: problem })])
+  })
+
+  it("does not speak of AI pictures when the design cannot be read", async () => {
+    const pkg = await build({ fetchFile: async (url) => strToU8(url.endsWith(".json") ? "{" : "SOFT") })
+    expect(JSON.parse(strFromU8(unzipSync(pkg.bytes)["spec.json"])).warnings).toEqual([
+      expect.objectContaining({ code: "scene_unreadable", problem: expect.not.stringContaining("AI") }),
+    ])
   })
 
   it("does not call the renderer without a recorded size", async () => {

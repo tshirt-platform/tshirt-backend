@@ -15,10 +15,11 @@ const errorSchema = z.object({
 })
 type ApiError = z.infer<typeof errorSchema>["error"]
 
-/** All of these come as 429, like too many requests, but waiting does not help */
+/** Most of these come as 429, like too many requests, but waiting does not help */
 const NO_CREDIT = [
   "insufficient_quota", "credit_balance_exhausted", "billing_not_active", "organization_spend_limit_exceeded",
   "project_spend_limit_exceeded", "api_key_spend_limit_exceeded", "organization_usage_limit_exceeded",
+  "billing_hard_limit_reached",
 ]
 
 /** What an answer other than 200 means for the shop. Nothing was drawn, except where that is left open */
@@ -29,7 +30,8 @@ function failureOf(status: number, error: ApiError): PictureError {
     // Their pages do not say whether a picture that was drawn and then withheld is charged
     return new PictureError("refused", said, error.moderation_details?.moderation_stage === "input" ? 0 : undefined)
   }
-  if (status === 429) return new PictureError([code, type].some((v) => v && NO_CREDIT.includes(v)) ? "no_credit" : "busy", said, 0)
+  if ([code, type].some((v) => v && NO_CREDIT.includes(v))) return new PictureError("no_credit", said, 0)
+  if (status === 429) return new PictureError("busy", said, 0)
   if (status === 401 || status === 403 || code === "model_not_found") return new PictureError("bad_key", said, 0)
   if (status === 503) return new PictureError("busy", said)
   return new PictureError("failed", said, status < 500 ? 0 : undefined)

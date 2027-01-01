@@ -34,6 +34,7 @@ describe("OpenAI", () => {
     ["too many requests", 429, { code: "rate_limit_exceeded", type: "requests" }, "busy", 0],
     ["an empty account", 429, { code: null, type: "insufficient_quota" }, "no_credit", 0],
     ["a spending limit", 429, { code: "project_spend_limit_exceeded" }, "no_credit", 0],
+    ["a hard limit", 400, { code: "billing_hard_limit_reached" }, "no_credit", 0],
     ["a wrong key", 401, { code: "invalid_api_key" }, "bad_key", 0],
     ["a key without rights", 403, {}, "bad_key", 0],
     ["an overloaded service", 503, { code: "server_is_overloaded" }, "busy", undefined],

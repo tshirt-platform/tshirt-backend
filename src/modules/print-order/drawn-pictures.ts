@@ -3,8 +3,10 @@ import { renderHeaders, renderUrl } from "../../lib/render-service"
 
 /** EDITOR_PRINT_WIDTH in tshirt-store: a scene is this wide, whatever the size of the print */
 const SCENE_WIDTH = 800
-/** What tshirt-render takes at once */
-const MOST = 4
+/** What tshirt-render takes at once, and the most one side gets: each takes some 20 seconds */
+const AT_ONCE = 4
+const MOST = 8
+const DATA_URL = /^data:image\/(?:png|webp);base64,/
 const TIMEOUT_MS = 180_000
 const MAX_PNG_BYTES = 150 * 1024 * 1024
 
@@ -28,10 +30,13 @@ const sceneSchema = z.object({ objects: z.array(z.unknown()).default([]), images
 /** From the square 0..1 to shares of the print's width: a, b, c, d, e, f as on a canvas */
 export type Place = [number, number, number, number, number, number]
 export type DrawnPicture = { bytes: Uint8Array; place: Place }
+/** Become warnings on the work order */
+export type SharpenProblem = "not_sharpened" | "lettering_unsure" | "scene_unreadable"
 /** Draws the small AI pictures in an artwork again at print size */
-export type Sharpen = (artwork: Uint8Array, pictures: DrawnPicture[]) => Promise<Uint8Array>
+export type Sharpen = (artwork: Uint8Array, pictures: DrawnPicture[]) => Promise<{ artwork: Uint8Array; problem: SharpenProblem | null }>
 
 const SHARE: Record<string, number> = { left: 0, top: 0, center: 0.5, right: 1, bottom: 1 }
+const sizeOf = (p: Place) => Math.hypot(p[0], p[1]) * Math.hypot(p[2], p[3])
 const shareOf = (o: string | number) => (typeof o === "number" ? o : SHARE[o])
 
 function placeOf(node: Node): Place {
@@ -46,16 +51,28 @@ function placeOf(node: Node): Place {
   return [a, b, c, d, middle[0] - (a + c) / 2, middle[1] - (b + d) / 2].map((v) => v / SCENE_WIDTH) as Place
 }
 
-/** The AI pictures in a saved scene, largest first. A customer can change what is in it, so nothing here is trusted */
-export function drawnPictures(json: Uint8Array): DrawnPicture[] {
-  const { objects, images } = sceneSchema.parse(JSON.parse(Buffer.from(json).toString("utf8")))
-  return objects.flatMap((object) => {
+/**
+ * The AI pictures in a saved scene, largest first, and how many more there are than can be done. A customer can change
+ * what is in a scene, so nothing here is trusted, and a picture is only unpacked once it is known to be one of the few.
+ */
+export function drawnPictures(json: Uint8Array): { pictures: DrawnPicture[]; skipped: number } {
+  const { objects, images: kept } = sceneSchema.parse(JSON.parse(Buffer.from(json).toString("utf8")))
+  const images = new Map(Object.entries(kept))
+  const found = objects.flatMap((object) => {
     const node = nodeSchema.safeParse(object)
     if (!node.success) return []
-    const data = images[node.data.src.replace(/^embedded:/, "")]
-    const base64 = /^data:image\/(?:png|webp|jpeg);base64,(.+)$/s.exec(data ?? "")?.[1]
-    return base64 ? [{ bytes: new Uint8Array(Buffer.from(base64, "base64")), place: placeOf(node.data) }] : []
-  }).sort((a, b) => Math.hypot(b.place[0], b.place[1]) - Math.hypot(a.place[0], a.place[1]))
+    const image = node.data.src.replace(/^embedded:/, "")
+    return DATA_URL.test((images.get(image) ?? "").slice(0, 40)) ? [{ image, place: placeOf(node.data) }] : []
+  }).sort((a, b) => sizeOf(b.place) - sizeOf(a.place))
+
+  const unpacked = new Map<string, Uint8Array>()
+  const bytesOf = (image: string): Uint8Array => {
+    const known = unpacked.get(image) ?? new Uint8Array(Buffer.from((images.get(image) ?? "").replace(DATA_URL, ""), "base64"))
+    unpacked.set(image, known)
+    return known
+  }
+  const pictures = found.slice(0, MOST).map(({ image, place }) => ({ bytes: bytesOf(image), place }))
+  return { pictures, skipped: found.length - pictures.length }
 }
 
 export const requestSharpen: Sharpen = async (artwork, pictures) => {
@@ -68,22 +85,36 @@ export const requestSharpen: Sharpen = async (artwork, pictures) => {
   })
   if (!res.ok) throw new Error(`The render service answered ${res.status}: ${(await res.text()).slice(0, 300)}`)
   if (Number(res.headers.get("content-length") ?? 0) > MAX_PNG_BYTES) throw new Error("The sharpened artwork is too large")
-  return new Uint8Array(await res.arrayBuffer())
+  const how = res.headers.get("x-sharpen")
+  return { artwork: new Uint8Array(await res.arrayBuffer()), problem: how === "sharp" ? null : how === "doubt" ? "lettering_unsure" : "not_sharpened" }
 }
 
 /**
  * The artwork as it should be printed. Customers only ever get small AI pictures, so that is what their browser put
- * into the print file. `soft` when one may still be in there: the package goes out all the same, and says so.
+ * into the print file. Whatever goes wrong here, the package goes out all the same, and says so.
  */
 export async function sharpenDrawn(
-  artwork: Uint8Array, loadScene: () => Promise<Uint8Array>, sharpen: Sharpen, warn: (message: string) => void
-): Promise<{ artwork: Uint8Array; soft: boolean }> {
+  uploaded: Uint8Array, loadScene: () => Promise<Uint8Array>, sharpen: Sharpen, warn: (message: string) => void
+): Promise<{ artwork: Uint8Array; problems: SharpenProblem[] }> {
+  let found: ReturnType<typeof drawnPictures>
   try {
-    const pictures = drawnPictures(await loadScene())
-    if (pictures.length === 0) return { artwork, soft: false }
-    return { artwork: await sharpen(artwork, pictures.slice(0, MOST)), soft: pictures.length > MOST }
+    found = drawnPictures(await loadScene())
+  } catch (e) {
+    warn(`saved design not read: ${e instanceof Error ? e.message : String(e)}`)
+    return { artwork: uploaded, problems: ["scene_unreadable"] }
+  }
+  const problems = new Set<SharpenProblem>(found.skipped > 0 ? ["not_sharpened"] : [])
+  let artwork = uploaded
+  try {
+    // One after the other: each works on what the last one made
+    for (let i = 0; i < found.pictures.length; i += AT_ONCE) {
+      const done = await sharpen(artwork, found.pictures.slice(i, i + AT_ONCE))
+      artwork = done.artwork
+      if (done.problem) problems.add(done.problem)
+    }
   } catch (e) {
     warn(`AI pictures not made sharp: ${e instanceof Error ? e.message : String(e)}`)
-    return { artwork, soft: true }
+    problems.add("not_sharpened")
   }
+  return { artwork, problems: [...problems] }
 }

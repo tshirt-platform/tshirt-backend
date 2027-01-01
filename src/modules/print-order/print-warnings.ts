@@ -1,4 +1,5 @@
 import type { PrintFilesWarning, PrintMethod } from "@tshirt-platform/shared"
+import type { SharpenProblem } from "./drawn-pictures"
 import { METHOD_LABEL } from "../../lib/print-board/labels"
 
 type OwnCode =
@@ -6,7 +7,7 @@ type OwnCode =
   | "unpaid"
   | "not_processed"
   | "artwork_refused"
-  | "not_sharpened"
+  | SharpenProblem
   | "no_placement"
   | "no_collar"
   | "no_size"
@@ -90,6 +91,16 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
       return text(
         "Chưa làm nét được ảnh AI trong hình, nên in khổ lớn sẽ hơi mờ.",
         "Cửa hàng chờ ít phút rồi tải lại gói này. Vẫn còn báo thì in thử 1 cái và so với ảnh mẫu."
+      )
+    case "lettering_unsure":
+      return text(
+        "Ảnh AI đã được làm nét, nhưng chữ hay hình có màu gần trùng với ảnh nằm dưới có thể bị mất nét.",
+        "So file in với ảnh mẫu, nhìn kỹ chỗ chữ đè lên ảnh. Thiếu nét thì báo cửa hàng trước khi in."
+      )
+    case "scene_unreadable":
+      return text(
+        "Không đọc được bản thiết kế gốc, nên không kiểm tra được hình có ảnh nào cần làm nét trước khi in không.",
+        "Cửa hàng tải lại gói này. Vẫn còn báo thì xem file in có chỗ nào mờ không, rồi in thử 1 cái."
       )
     case "no_placement":
       return text("Đơn này không lưu kích thước và vị trí in.", "Hỏi cửa hàng hình rộng bao nhiêu cm và đặt ở đâu.")

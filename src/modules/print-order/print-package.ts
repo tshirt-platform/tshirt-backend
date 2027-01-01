@@ -79,7 +79,7 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
 
   // The artwork is the deliverable, so failing to get it fails the package
   const [uploaded, proof] = await Promise.all([input.fetchFile(job.design_png_url), fetchProof(input)])
-  const { artwork, soft } = await sharpenDrawn(
+  const { artwork, problems } = await sharpenDrawn(
     uploaded, () => input.fetchFile(job.design_json_url), input.sharpen, (why) => input.logger?.warn(`Job ${job.id}: ${why}`)
   )
   const { rendered, refused } = await render(input, plan, artwork, name)
@@ -97,7 +97,7 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
     plan,
     report: rendered?.report ?? null,
     refused,
-    soft,
+    problems,
     hold: input.hold,
     files: listed,
     hasProof: proof !== null,

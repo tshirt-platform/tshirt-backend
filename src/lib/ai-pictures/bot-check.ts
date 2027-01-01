@@ -6,8 +6,8 @@ const answerSchema = z.object({ success: z.boolean(), "error-codes": z.array(z.s
 
 /** Name of the secret in the settings, next to the keys of the image services */
 export const BOT_SECRET = "turnstile_secret"
-/** These say that the shop's secret is wrong, not that the visitor is a bot */
-const OUR_FAULT = ["missing-input-secret", "invalid-input-secret"]
+/** The shop's secret is wrong or Cloudflare is in trouble, which says nothing about the visitor */
+const NO_VERDICT = ["missing-input-secret", "invalid-input-secret", "internal-error"]
 
 /**
  * Asks Cloudflare whether a token came from a person's browser. When it cannot say, the visitor may go on: the
@@ -22,9 +22,12 @@ export async function isPerson(secret: string, token: string | undefined, warn: 
       signal: AbortSignal.timeout(PATIENCE_MS),
     })
     const answer = answerSchema.parse(await res.json())
-    const fault = answer["error-codes"].find((c) => OUR_FAULT.includes(c))
-    if (fault) warn(`the bot check is not working: ${fault}`)
-    return answer.success || fault !== undefined
+    if (answer.success) return true
+    const codes = answer["error-codes"]
+    const cannotSay = codes.some((c) => NO_VERDICT.includes(c))
+    // The refused ones too: a secret that belongs to another site key refuses everybody
+    warn(`the bot check ${cannotSay ? "is not working" : "refused a visitor"}: ${codes.join(", ") || "no reason given"}`)
+    return cannotSay
   } catch (e) {
     warn(`the bot check is not working: ${e instanceof Error ? e.message : String(e)}`)
     return true

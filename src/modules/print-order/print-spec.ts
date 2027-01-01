@@ -9,6 +9,7 @@ import {
 import type { Hold } from "../../lib/print-board/move"
 import { proofFileName } from "./file-names"
 import { inkPosition } from "./placement"
+import type { SharpenProblem } from "./drawn-pictures"
 import { isDark, type PlanJob, type PrintPlan } from "./print-plan"
 import { describeWarning, type SpecWarning, type WarningCode } from "./print-warnings"
 
@@ -88,14 +89,14 @@ export type SpecInput = {
   report: PrintFilesReport | null
   /** It could not because of the artwork itself, so trying again does not help */
   refused?: boolean
-  /** An AI picture is still as small as the customer got it */
-  soft?: boolean
+  /** What went wrong with the AI pictures in it */
+  problems?: SharpenProblem[]
   hold?: Hold | null
   files: SpecPrint["files"]
   hasProof: boolean
 }
 
-function collectWarnings({ job, plan, report, refused, soft, hold, hasProof }: SpecInput): SpecWarning[] {
+function collectWarnings({ job, plan, report, refused, problems, hold, hasProof }: SpecInput): SpecWarning[] {
   const found = new Map<WarningCode, number | null>()
   const add = (code: WarningCode, when: boolean, value: number | null = null) => {
     if (when && !found.has(code)) found.set(code, value)
@@ -109,7 +110,7 @@ function collectWarnings({ job, plan, report, refused, soft, hold, hasProof }: S
   for (const w of report?.warnings ?? []) add(w.code, !empty, w.value)
   add("no_placement", plan.placement === null)
   add(refused ? "artwork_refused" : "not_processed", report === null && plan.placement !== null)
-  add("not_sharpened", soft === true)
+  for (const problem of problems ?? []) add(problem, !empty)
   // Asked for here too, since the render service may not have looked at the file
   add("dark_garment", PRINT_METHODS[plan.method].lightClothOnly && plan.garmentHex !== null && isDark(plan.garmentHex))
   add("no_collar", Boolean(report?.ink_mm) && plan.collarDropMm === null)
