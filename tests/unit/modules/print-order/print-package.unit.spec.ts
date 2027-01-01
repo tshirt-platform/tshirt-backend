@@ -51,7 +51,7 @@ describe("buildPrintPackage", () => {
 
   it("makes the print files from the sharpened AI pictures", async () => {
     const pkg = await build({ fetchFile: withPicture })
-    expect(sharpen).toHaveBeenCalledWith(strToU8("SOFT"), [expect.objectContaining({ bytes: new Uint8Array(3) })])
+    expect(sharpen).toHaveBeenCalledWith(strToU8("SOFT"), expect.objectContaining({ bytes: new Uint8Array(3) }), expect.any(Number))
     expect(renderFiles).toHaveBeenCalledWith(strToU8("SHARP"), expect.anything())
     expect(pkg.warningCount).toBe(0)
   })

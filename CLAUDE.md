@@ -41,6 +41,8 @@ S3_FORCE_PATH_STYLE=
 DESIGN_FILE_ORIGINS=
 # Used to build file URLs in development
 BACKEND_PUBLIC_URL=http://localhost:9000
+# Seconds a print package may spend on making AI pictures sharp (5 to 600). Keep it well under the timeout of the proxy
+SHARPEN_SECONDS=40
 ```
 
 ## Folder Structure
@@ -374,7 +376,8 @@ A customer describes a picture in the editor, chooses one of a few and puts it o
 - Size, quality and number of pictures come from the settings only; what a customer writes never decides the price
 - Customers only get small pictures. `print-order/drawn-pictures.ts` finds those marked `drawn` in the saved scene when the print
   package is made and has tshirt-render (`POST /sharpen`) draw them again at print size. The sharp file is never stored or sent
-  to a browser of the shop. At most 8 on a side. Trouble becomes a warning on the work order (`SharpenProblem`), never a missing package
+  to a browser of the shop. At most 8 on a side, within `SHARPEN_SECONDS`
+  for all; the renderer finishes and keeps what it began, so a second download gets further. Trouble becomes a warning on the work order (`SharpenProblem`), never a missing package
 - One network gets at most 30% of the shop's day (`networkDaily`). Addresses are counted by network (`networkOf`): a whole IPv6 /64 is one customer
 - File names are written to the job before the files are stored, so only those of a `done` job are sure to exist. A former bucket that is
   gone only gives a warning in the clean-up; the storage in use has to answer before a job is forgotten

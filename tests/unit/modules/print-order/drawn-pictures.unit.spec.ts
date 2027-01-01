@@ -1,4 +1,4 @@
-import { drawnPictures, sharpenDrawn, type DrawnPicture, type Place } from "../../../../src/modules/print-order/drawn-pictures"
+import { drawnPictures, sharpenDrawn, sharpenSeconds, type DrawnPicture, type Place } from "../../../../src/modules/print-order/drawn-pictures"
 
 const node = { type: "Image", drawn: true, src: "embedded:0", left: 400, top: 200, width: 100, height: 50, scaleX: 4, scaleY: 4 }
 const scene = (...objects: unknown[]) =>
@@ -43,12 +43,38 @@ describe("AI pictures in a saved design", () => {
     expect([pictures.length, skipped, unpacked]).toEqual([8, 4992, 1])
     expect(new Set(pictures.map((p) => p.bytes)).size).toBe(1)
   })
-  it("go to the renderer four at a time, each time with what it made before", async () => {
-    const sharpen = jest.fn(async (art: Uint8Array, _: DrawnPicture[]) => ({ artwork: new Uint8Array([...art, 1]), problem: null }))
-    const done = await sharpenDrawn(new Uint8Array([0]), async () => scene(...Array(6).fill(node)), sharpen, jest.fn())
+  it.each([
+    ["1.7 million empty objects", "{}", 1_700_000, 0],
+    ["many that say they are AI pictures", '{"drawn":true}', 350_000, 349_700],
+  ])("do not hold up the server with %s", (_, object, count, skipped) => {
+    const json = Buffer.from(`{"objects":[${Array(count).fill(object).join(",")}]}`)
+    const from = performance.now()
+    expect(drawnPictures(json)).toEqual({ pictures: [], skipped })
+    expect(performance.now() - from).toBeLessThan(2500)
+  })
+  it("go to the renderer one at a time, each with what it made before", async () => {
+    const sharpen = jest.fn(async (art: Uint8Array, _: DrawnPicture, msLeft: number) => ({ artwork: new Uint8Array([...art, msLeft > 0 ? 1 : 9]), problem: null }))
+    const done = await sharpenDrawn(new Uint8Array([0]), async () => scene(node, node), sharpen, jest.fn())
     expect(done).toEqual({ artwork: new Uint8Array([0, 1, 1]), problems: [] })
-    expect(sharpen.mock.calls.map((c) => c[1].length)).toEqual([4, 2])
     expect((await sharpenDrawn(new Uint8Array(), async () => scene(...Array(9).fill(node)), sharpen, jest.fn())).problems).toEqual(["not_sharpened"])
   })
+  it("stop when the time is up, and keep what is done", async () => {
+    const sharpen = jest.fn(async (art: Uint8Array, _: DrawnPicture, msLeft: number) => {
+      if (art.length > 1) await new Promise((_done, failed) => setTimeout(() => failed(new Error("timeout")), msLeft))
+      return { artwork: new Uint8Array([...art, 1]), problem: null }
+    })
+    const from = Date.now()
+    const done = await sharpenDrawn(new Uint8Array([0]), async () => scene(...Array(5).fill(node)), sharpen, jest.fn(), 0.8)
+    expect(done).toEqual({ artwork: new Uint8Array([0, 1]), problems: ["not_sharpened"] })
+    expect(sharpen).toHaveBeenCalledTimes(2)
+    expect(Date.now() - from).toBeLessThan(2000)
+  })
+  it("go on after one that failed", async () => {
+    const sharpen = jest.fn(async (art: Uint8Array) => ({ artwork: new Uint8Array([...art, 1]), problem: null })).mockRejectedValueOnce(new Error("422"))
+    const done = await sharpenDrawn(new Uint8Array([0]), async () => scene(node, node), sharpen, jest.fn())
+    expect(done).toEqual({ artwork: new Uint8Array([0, 1]), problems: ["not_sharpened"] })
+  })
+  it("get a sensible time from the environment", () =>
+    expect([undefined, "", "25", "nope", "0", "9999"].map((v) => sharpenSeconds(v))).toEqual([40, 40, 25, 40, 40, 40]))
   it("need a scene that can be read", () => expect(() => drawnPictures(Buffer.from("nope"))).toThrow())
 })
