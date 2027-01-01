@@ -1,4 +1,5 @@
 import { defineMiddlewares, authenticate } from "@medusajs/framework/http"
+import { refusePromoCodes } from "../lib/discounts/one-door"
 
 const adminAuth = authenticate("user", ["session", "bearer"])
 
@@ -37,6 +38,8 @@ export default defineMiddlewares({
     { matcher: "/admin/site/:group", method: ["PUT"], bodyParser: { sizeLimit: "2mb" } },
     { matcher: "/admin/content-pages", method: ["POST"], bodyParser: { sizeLimit: "1mb" } },
     { matcher: "/admin/content-pages/:id", method: ["POST"], bodyParser: { sizeLimit: "1mb" } },
+    { matcher: "/admin/quantity-discounts*", middlewares: [adminAuth] },
+    { matcher: "/store/carts*", method: ["POST", "DELETE"], middlewares: [refusePromoCodes] },
     // Signed over its raw bytes, which the route reads itself
     { matcher: "/webhooks/sepay", method: ["POST"], bodyParser: false },
   ],

@@ -1,6 +1,7 @@
 import { parsePrintConfig, type DesignSide, type PrintJobStatus, type PrintMethod } from "@tshirt-platform/shared"
 import { parsePlacement } from "../../modules/print-order/placement"
 import { orderedMethod } from "../../modules/print-order/print-plan"
+import { discountsOf, type DiscountedOrder, type OrderDiscount } from "../discounts/order"
 import type { MoneyOrder } from "../transfer/order-payment"
 import { boardStatus, deriveStatus, type BoardStatus, type JobRow } from "./board"
 import type { BoardPayment } from "./payments"
@@ -29,7 +30,9 @@ export interface OrderRow {
     detail?: { quantity?: number } | null
     metadata?: Record<string, unknown> | null
     product?: { metadata?: Record<string, unknown> | null } | null
+    adjustments?: NonNullable<NonNullable<DiscountedOrder["items"]>[number]>["adjustments"]
   }[] | null
+  shipping_methods?: DiscountedOrder["shipping_methods"]
   shipping_address?: Partial<Record<
     "first_name" | "last_name" | "phone" | "address_1" | "address_2" | "city" | "province", string | null
   >> | null
@@ -68,6 +71,8 @@ export interface BoardOrder {
   customer: { name: string; phone: string; address: string; email: string }
   currency_code: string
   total: number
+  /** Already taken off the total */
+  discounts: OrderDiscount[]
   /** What the courier still has to collect; null when nothing is left or it is paid another way */
   cod_total: number | null
   /** Only for an order paid by transfer */
@@ -109,6 +114,7 @@ export function toBoardOrder(order: OrderRow, jobs: JobDetail[], payment: BoardP
     customer: { name: customerName(order), phone: a?.phone ?? "", address, email: order.email ?? "" },
     currency_code: order.currency_code,
     total,
+    discounts: discountsOf(order),
     cod_total: payment ? payment.on_delivery || null : codTotal(order, total),
     payment,
     items: (order.items ?? []).map((i) => {

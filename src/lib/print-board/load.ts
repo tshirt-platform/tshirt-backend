@@ -1,3 +1,4 @@
+import { DISCOUNT_FIELDS } from "../discounts/order"
 import type { Scope } from "../transfer/deps"
 import { ORDER_MONEY_FIELDS } from "../transfer/order-payment"
 import { countByStatus, groupByOrder, type BoardFilter, type JobRow, type OrderGroup, type StatusCounts } from "./board"
@@ -36,7 +37,7 @@ const SEARCH_FIELDS = [
   "shipping_address.first_name", "shipping_address.last_name", "shipping_address.phone",
 ]
 const CARD_FIELDS = [
-  ...SEARCH_FIELDS, ...ORDER_MONEY_FIELDS, "created_at",
+  ...SEARCH_FIELDS, ...ORDER_MONEY_FIELDS, ...DISCOUNT_FIELDS, "created_at",
   // items.quantity comes back only when the line's detail is requested with it
   "items.id", "items.title", "items.quantity", "items.detail.quantity", "items.metadata", "items.product.metadata",
   "shipping_address.address_1", "shipping_address.address_2", "shipping_address.city", "shipping_address.province",

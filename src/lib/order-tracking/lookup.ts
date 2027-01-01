@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto"
+import { discountsOf } from "../discounts/order"
 import type { PaymentState } from "../transfer/payment"
 import { methodOfProvider } from "../transfer/plans"
 
@@ -30,6 +31,7 @@ interface OrderItemInput {
   unit_price: number
   thumbnail?: string | null
   metadata?: Record<string, unknown> | null
+  adjustments?: ({ code?: string | null; amount?: unknown } | null)[] | null
 }
 
 export interface OrderInput {
@@ -41,6 +43,9 @@ export interface OrderInput {
   created_at: string | Date
   currency_code: string
   shipping_total?: number | null
+  /** Before a code for the delivery fee */
+  original_shipping_total?: number | null
+  shipping_methods?: { adjustments?: ({ code?: string | null; amount?: unknown } | null)[] | null }[] | null
   items?: OrderItemInput[] | null
   shipping_address?: {
     first_name?: string | null
@@ -85,8 +90,8 @@ function designsOf(metadata: OrderItemInput["metadata"]) {
 
 /**
  * What a customer may see of an order they proved they own. Notes and design files
- * meant for the print shop stay out. The lines are as they were ordered, so a discount, a
- * tax or a return shows as an adjustment between them and the total.
+ * meant for the print shop stay out. The lines and the delivery fee are as they were ordered, so the discounts
+ * are listed by themselves; `adjustment` is all that lies between them and the total, a tax or a return included.
  */
 export function toTrackingView(order: OrderInput, jobs: JobInput[], transfer: PaymentState | null = null) {
   const items = (order.items ?? []).map((i) => ({
@@ -99,11 +104,13 @@ export function toTrackingView(order: OrderInput, jobs: JobInput[], transfer: Pa
     garment: (i.metadata?.garment as Record<string, unknown> | undefined) ?? null,
   }))
   const subtotal = items.reduce((n, i) => n + i.unit_price * i.quantity, 0)
-  const shipping = order.shipping_total ?? 0
+  const shipping = order.original_shipping_total ?? order.shipping_total ?? 0
   const listed = Math.round(subtotal + shipping)
+  const discounts = discountsOf(order)
+  const ordered = Math.max(0, listed - discounts.reduce((n, d) => n + d.amount, 0))
   const canceled = order.status === "canceled" || (jobs.length > 0 && jobs.every((j) => j.status === "cancelled"))
   // Medusa brings the total of a cancelled order down to what was not refunded, which says nothing to a customer
-  const total = canceled || order.total === null || order.total === undefined ? listed : Math.round(Number(order.total))
+  const total = canceled || order.total === null || order.total === undefined ? ordered : Math.round(Number(order.total))
   const address = order.shipping_address
   const collection = order.payment_collections?.[0]
   const provider = collection?.payments?.[0]?.provider_id
@@ -117,6 +124,7 @@ export function toTrackingView(order: OrderInput, jobs: JobInput[], transfer: Pa
     items,
     subtotal,
     shipping_total: shipping,
+    discounts,
     adjustment: total - listed,
     total,
     shipping_address: address
