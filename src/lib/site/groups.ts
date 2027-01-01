@@ -10,9 +10,9 @@ const color = (label: string) =>
 
 const link = z.object({ label: words("chữ trong menu", 40, { required: true }), href: siteHref("menu") })
 
-const days = (label: string) => {
-  const error = `${label} phải là số nguyên từ 0 đến 60.`
-  return z.number({ required_error: error, invalid_type_error: error }).int(error).min(0, error).max(60, error)
+const whole = (label: string, min: number, max: number) => {
+  const error = `${label} phải là số nguyên từ ${min} đến ${max}.`
+  return z.number({ required_error: error, invalid_type_error: error }).int(error).min(min, error).max(max, error)
 }
 
 const PHONE = /^\+?[\d .()-]{6,24}$/
@@ -37,10 +37,12 @@ export const GROUPS = {
   status: z.object({ open: flag("mở bán"), notice: words("lời nhắn cho khách", 300, { lines: true }) }),
   delivery: z.object({
     promised: z
-      .object({ min_days: days("Số ngày giao sớm nhất"), max_days: days("Số ngày giao muộn nhất") })
+      .object({ min_days: whole("Số ngày giao sớm nhất", 0, 60), max_days: whole("Số ngày giao muộn nhất", 0, 60) })
       .refine((d) => d.min_days <= d.max_days && d.max_days > 0, "Số ngày giao muộn nhất phải từ 1 và không nhỏ hơn số ngày sớm nhất.")
       .nullable(),
   }),
+  /** What a customer may put in one line of the cart, and how much the product list shows at a time */
+  selling: z.object({ max_quantity: whole("Số lượng tối đa", 1, 10_000), per_page: whole("Số sản phẩm mỗi trang", 4, 60) }),
   contact: z.object({
     phone: words("số điện thoại", 24).refine((v) => v === "" || PHONE.test(v), "Số điện thoại không hợp lệ."),
     email: words("email", 120).refine((v) => v === "" || /^[\w.+-]{1,64}@[\w-]+(\.[\w-]+)+$/.test(v), "Email không hợp lệ."),

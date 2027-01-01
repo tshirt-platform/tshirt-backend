@@ -37,6 +37,8 @@ describe("site settings", () => {
     ["menus", { ...menus, header: Array(9).fill({ label: "x", href: "/" }) }],
     ["delivery", { promised: { min_days: 5, max_days: 3 } }],
     ["delivery", { promised: { min_days: 0, max_days: 0 } }],
+    ["selling", { max_quantity: 0, per_page: 12 }],
+    ["selling", { max_quantity: 10, per_page: 2.5 }],
     ["home", { sections: home.sections.slice(1) }],
     ["home", { sections: [...home.sections, home.sections[0]] }],
     ["home", withSection({ id: "hero2" })],
@@ -71,7 +73,9 @@ describe("contrast", () => {
 describe("a closed shop", () => {
   it("takes no order, and says when it opens again", () => {
     expect(closedRefusal({}, { open: true, notice: "x" })).toBeNull()
-    expect(closedRefusal({}, { open: false, notice: "Mở lại ngày 5/1." })).toMatch(/tạm ngừng nhận đơn.*Mở lại ngày 5\/1\.$/)
+    expect(closedRefusal({}, { open: false, notice: "Mở lại ngày 5/1." })).toMatchObject({
+      code: "shop_closed", message: expect.stringMatching(/tạm ngừng nhận đơn.*Mở lại ngày 5\/1\.$/), values: { notice: "Mở lại ngày 5/1." },
+    })
   })
 
   it("still gives back an order that was placed before", () => expect(closedRefusal({ completed_at: new Date() }, { open: false, notice: "" })).toBeNull())
