@@ -40,6 +40,7 @@ export default defineMiddlewares({
     { matcher: "/admin/content-pages/:id", method: ["POST"], bodyParser: { sizeLimit: "1mb" } },
     { matcher: "/admin/quantity-discounts*", middlewares: [adminAuth] },
     { matcher: "/store/carts*", method: ["POST", "DELETE"], middlewares: [refusePromoCodes] },
+    { matcher: "/admin/emails*", middlewares: [adminAuth] },
     // Signed over its raw bytes, which the route reads itself
     { matcher: "/webhooks/sepay", method: ["POST"], bodyParser: false },
   ],

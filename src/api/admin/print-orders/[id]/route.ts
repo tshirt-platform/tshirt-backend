@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { orderChanged } from "../../../../lib/emails/notice"
 import { boardDeps } from "../../../../lib/print-board/load"
 import { HOLD_MESSAGE, holdOf } from "../../../../lib/print-board/move"
 import { updatePrintJobSchema } from "../validators"
@@ -45,6 +46,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         data: { tracking_number },
       })
     }
+    void orderChanged(req.scope, order_id)
 
     const printJob = await printOrderService.retrievePrintJob(id)
     res.json({ print_job: printJob })

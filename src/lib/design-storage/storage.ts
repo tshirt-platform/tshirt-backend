@@ -1,5 +1,12 @@
 import type { Readable } from "node:stream"
 
+export interface StoredFile {
+  key: string
+  size: number
+  /** Null when the place does not say */
+  modified: Date | null
+}
+
 /** One place files are kept in and that this server can manage: a bucket it has keys for, or its own disk */
 export interface FileStore {
   /** The address its files are served under, without a slash at the end */
@@ -14,6 +21,8 @@ export interface FileStore {
   /** Removing what is not there is fine */
   remove(key: string): Promise<void>
   list(prefix: string): Promise<string[]>
+  /** Every file under the prefix, in folders too, one after the other: there may be very many */
+  browse(prefix: string): AsyncIterable<StoredFile>
 }
 
 export interface S3Settings {

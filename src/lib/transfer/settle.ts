@@ -2,6 +2,7 @@ import { Modules } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { capturePaymentWorkflow, createPaymentSessionsWorkflow } from "@medusajs/medusa/core-flows"
 import { planCaptures } from "./captures"
+import { orderChanged } from "../emails/notice"
 import { ledger } from "./deps"
 import type { OrderMoney } from "./order-payment"
 import { checkPayment, loadPayment } from "./payment"
@@ -23,6 +24,8 @@ let queue: Promise<unknown> = Promise.resolve()
 export function settle(container: MedusaContainer, orderId: string): Promise<void> {
   const next = queue.then(() => bringInLine(container, orderId))
   queue = next.catch(() => undefined)
+  // Money may have opened printing even when Medusa's side failed. Nothing here waits for a mail server
+  void queue.then(() => orderChanged(container, orderId))
   return next
 }
 
