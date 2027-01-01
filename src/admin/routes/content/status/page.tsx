@@ -23,7 +23,7 @@ const StatusPage = () => {
   return (
     <Shell
       title="Mở bán và giao hàng"
-      text="Khách có đặt hàng được không, và bao lâu thì nhận được áo, và đặt được bao nhiêu."
+      text="Cửa hàng có nhận đơn không, giao trong bao lâu, và khách đặt được bao nhiêu."
       editing={{ ...editing, ready: draft !== null }}
       actions={open === undefined ? null : <Badge color={open ? "green" : "orange"}>{open ? "Đang nhận đơn" : "Đang ngừng nhận đơn"}</Badge>}
     >
