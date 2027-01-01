@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { orderChanged } from "../../../../lib/emails/notice"
 import { boardDeps, loadBoardOrder } from "../../../../lib/print-board/load"
 import { moveOrder } from "../../../../lib/print-board/move"
 import { firstMessage, moveOrderSchema } from "../validators"
@@ -26,5 +27,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     res.status(result.code).json({ message: result.message })
     return
   }
+  void orderChanged(req.scope, req.params.orderId)
   res.json({ order: await loadBoardOrder(deps, req.params.orderId) })
 }

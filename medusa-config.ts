@@ -29,6 +29,7 @@ module.exports = defineConfig({
     { resolve: "./src/modules/design-template" },
     { resolve: "./src/modules/bank-transfer" },
     { resolve: "./src/modules/ai-picture" },
+    { resolve: "./src/modules/order-email" },
     {
       resolve: "@medusajs/medusa/payment",
       options: {
