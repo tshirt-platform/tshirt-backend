@@ -84,7 +84,8 @@ export function Cleanup() {
           Ít nhất {MIN_DAYS} ngày. Bản nháp khách lưu để sửa tiếp luôn được giữ ít nhất 90 ngày.
         </Text>
       </div>
-      {view.elsewhere && (
+      {view.blocked && <InlineTip label="Chưa dùng được" variant="warning">{view.blocked}</InlineTip>}
+      {view.elsewhere && !view.blocked && (
         <InlineTip label="Đang không chạy" variant="warning">
           Phần này được bật ở một máy chủ có địa chỉ khác. Nếu đây đúng là máy chủ của cửa hàng, bấm Lưu để bật ở đây.
         </InlineTip>

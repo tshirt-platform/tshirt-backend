@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { isPrivateHost } from "../public-host"
 import { shopSettings, type Scope } from "../transfer/deps"
 import { DEFAULT_DAYS, MAX_DAYS, MIN_DAYS } from "./plan"
 
@@ -28,11 +29,24 @@ export interface CleanupView {
   days: number
   /** Switched on at another server, whose copy of the settings this is */
   elsewhere: boolean
+  /** Why it cannot run on this server */
+  blocked: string | null
   last: CleanupResult | null
 }
 
 /** A copy of the live database on a test server may come with the keys of the live bucket, but never with its address */
 export const ownAddress = (env: NodeJS.ProcessEnv = process.env): string => (env.BACKEND_PUBLIC_URL || "http://localhost:9000").replace(/\/+$/, "")
+
+/**
+ * Two servers that were never told their address look the same, and one of them may be a copy of the other. So in
+ * production only a server with an address of its own removes files
+ */
+export function hasOwnAddress(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_ENV !== "production") return true
+  const address = env.BACKEND_PUBLIC_URL?.trim() ?? ""
+  return URL.canParse(address) && !isPrivateHost(new URL(address).hostname)
+}
+export const NO_ADDRESS = "Máy chủ chưa khai báo địa chỉ công khai của mình nên chưa bật được. Người quản trị kỹ thuật cần đặt BACKEND_PUBLIC_URL."
 
 export async function readCleanup(scope: Scope): Promise<Cleanup> {
   const value = (await shopSettings(scope).describe(CLEANUP_SETTING))?.value
@@ -54,5 +68,5 @@ export const saveResult = (scope: Scope, result: CleanupResult): Promise<void> =
 
 export async function viewCleanup(scope: Scope): Promise<CleanupView> {
   const [{ enabled, days, address }, last] = await Promise.all([readCleanup(scope), lastResult(scope)])
-  return { enabled, days, elsewhere: enabled && address !== ownAddress(), last }
+  return { enabled, days, elsewhere: enabled && address !== ownAddress(), blocked: hasOwnAddress() ? null : NO_ADDRESS, last }
 }
