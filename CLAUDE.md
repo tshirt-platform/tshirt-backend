@@ -416,7 +416,7 @@ Everything the store says and looks like, edited on the "Nội dung" pages (`src
 | GET | `/store/site` | Name, colours, contact, menus, home page, changed texts and the list of published pages |
 | GET | `/store/pages/:slug` | One published page, with `{dien_thoai}` and the like filled in |
 | GET | `/store/site-files/:name`, `/site-files/:name` | An uploaded picture. Medusa wants the publishable key under `/store`; the other one is for browsers |
-| GET, PUT | `/admin/site`, `/admin/site/:group` | All settings; save one group (brand, seo, status, delivery, contact, menus, home) |
+| GET, PUT | `/admin/site`, `/admin/site/:group` | All settings; save one group (brand, seo, status, delivery, contact, menus, home, design) |
 | GET, PUT | `/admin/site/texts` | The store's own texts (asked from its `/api/texts-catalog`, found through `STORE_CORS`) and the shop's wordings |
 | POST | `/admin/site/files?use=` | Upload a picture (raw body): logo, favicon, share, content. SVG is refused |
 | GET, POST, DELETE, PUT | `/admin/content-pages[/:id]`, `/order` | Pages in markdown, their order |
@@ -428,6 +428,11 @@ Everything the store says and looks like, edited on the "Nội dung" pages (`src
 - Links go through `links.ts` and markdown through `markdownProblem`; never accept an address that did not. Pictures are kept as
   `/api/site-files/<name>` (the store's proxy); `adminPicture()` turns that into this server's address
 - Repeated from tshirt-store, change both: `markdown/` (the preview), `fonts.ts` (heading fonts), the anchors in `src/admin/lib/places.ts`
+- Group `design` ("Trình thiết kế"): inks, fonts, the T-shirt of the home page. It is only an offer: scenes and templates carry their own hex
+  and font, so taking one away changes nothing that was saved. A font's `id` is its entry in `TEMPLATE_FONTS` and never changes; `name` is what
+  people read, also in the template editor. Ink and font names are kept here only, not among the interface texts
+- `selling.max_quantity` is the most of one line in a cart. `src/workflows/hooks/limit-quantity.ts` refuses more while adding and changing,
+  `check-cart.ts` when the order is placed (the limit may have come down since)
 - Closing the shop is refused on the server: `src/workflows/hooks/check-cart.ts`. Medusa takes one handler for that hook, so
   anything else that may stop an order is added to its `CHECKS`
 - Starter pages come from `src/migration-scripts/seed-site-content.ts` (once per database). `[điền vào đây]` marks what only the

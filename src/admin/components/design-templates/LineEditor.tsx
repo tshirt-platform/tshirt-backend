@@ -12,6 +12,8 @@ type Props = {
   /** How high it is drawn now, when the preview has said so */
   height: number | undefined
   autoFocus: boolean
+  /** The shop's names of the fonts, by id */
+  fontNames: Record<string, string>
   onChange: (line: DraftLine) => void
   onRemove: (() => void) | null
 }
@@ -21,7 +23,7 @@ const sideways = (v: number) => (v === 0 ? "Chính giữa" : `${v > 0 ? "Phải"
 const tilt = (v: number) => (v === 0 ? "Thẳng" : `${v > 0 ? "Phải" : "Trái"} ${Math.abs(v)}°`)
 
 /** One line of a lettering template: its words in plain view, the rest behind a button */
-export function LineEditor({ line, number, height, autoFocus, onChange, onRemove }: Props) {
+export function LineEditor({ line, number, height, autoFocus, fontNames, onChange, onRemove }: Props) {
   const [open, setOpen] = useState(false)
   const sizing = useRef<Sizing | null>(null)
   const set = (change: Partial<TemplateLine>) => onChange({ ...line, ...change })
@@ -62,7 +64,7 @@ export function LineEditor({ line, number, height, autoFocus, onChange, onRemove
             <Label size="small" htmlFor={`font-${number}`}>Phông chữ</Label>
             <Select size="small" value={line.font} onValueChange={(v) => set({ font: TEMPLATE_FONTS.find((f) => f === v) ?? line.font })}>
               <Select.Trigger id={`font-${number}`}><Select.Value /></Select.Trigger>
-              <Select.Content>{TEMPLATE_FONTS.map((f) => <Select.Item key={f} value={f}>{f}</Select.Item>)}</Select.Content>
+              <Select.Content>{TEMPLATE_FONTS.map((f) => <Select.Item key={f} value={f}>{fontNames[f] ?? f}</Select.Item>)}</Select.Content>
             </Select>
           </div>
           <ColorField label="Màu chữ" value={line.color} onChange={(color) => color && set({ color })} />

@@ -90,6 +90,6 @@ const TextsPage = () => {
   )
 }
 
-export const config = defineRouteConfig({ label: "Chữ trên giao diện", rank: 7 })
+export const config = defineRouteConfig({ label: "Chữ trên giao diện", rank: 8 })
 
 export default TextsPage

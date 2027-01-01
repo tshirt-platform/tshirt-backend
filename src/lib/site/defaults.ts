@@ -1,3 +1,4 @@
+import { DESIGN_DEFAULTS } from "./design-defaults"
 import { DEFAULT_FONT } from "./fonts"
 import type { SiteGroups } from "./groups"
 
@@ -21,6 +22,7 @@ export const SITE_DEFAULTS: SiteGroups = {
     title: "TShirt Studio: nghĩ ra câu gì, mặc câu đó",
     description: "Gõ một câu, xem nó trên áo thật, rồi tự sửa chữ, ảnh và màu áo ngay trên trình duyệt.",
   },
+  design: DESIGN_DEFAULTS,
   status: { open: true, notice: "" },
   delivery: { promised: { min_days: 3, max_days: 5 } },
   selling: { max_quantity: 100, per_page: 12 },

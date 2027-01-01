@@ -57,6 +57,6 @@ const PagesPage = () => {
   )
 }
 
-export const config = defineRouteConfig({ label: "Trang", rank: 6 })
+export const config = defineRouteConfig({ label: "Trang", rank: 7 })
 
 export default PagesPage

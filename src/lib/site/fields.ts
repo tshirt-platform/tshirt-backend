@@ -37,3 +37,12 @@ export const markdown = (label: string, max: number) =>
     const problem = markdownProblem(text)
     if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem })
   })
+
+export const color = (label: string) =>
+  z.string({ required_error: `Thiếu ${label}.`, invalid_type_error: `${label} không hợp lệ.` })
+    .regex(/^#[0-9a-f]{6}$/i, `Mã của ${label} phải có dạng #rrggbb.`).transform((v) => v.toLowerCase())
+
+export const whole = (label: string, min: number, max: number) => {
+  const error = `${label} phải là số nguyên từ ${min} đến ${max}.`
+  return z.number({ required_error: error, invalid_type_error: error }).int(error).min(min, error).max(max, error)
+}

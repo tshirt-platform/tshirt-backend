@@ -1,19 +1,11 @@
 import { z } from "zod"
-import { flag, maybeHttps, picture, siteHref, words } from "./fields"
+import { designSchema } from "./design"
+import { color, flag, maybeHttps, picture, siteHref, whole, words } from "./fields"
 import { HEADING_FONTS } from "./fonts"
 import { MAX_FOOTER, MAX_HEADER } from "./limits"
 import { sectionsSchema } from "./sections"
 
-const color = (label: string) =>
-  z.string({ required_error: `Thiếu ${label}.`, invalid_type_error: `${label} không hợp lệ.` })
-    .regex(/^#[0-9a-f]{6}$/i, `Mã của ${label} phải có dạng #rrggbb.`).transform((v) => v.toLowerCase())
-
 const link = z.object({ label: words("chữ trong menu", 40, { required: true }), href: siteHref("menu") })
-
-const whole = (label: string, min: number, max: number) => {
-  const error = `${label} phải là số nguyên từ ${min} đến ${max}.`
-  return z.number({ required_error: error, invalid_type_error: error }).int(error).min(min, error).max(max, error)
-}
 
 const PHONE = /^\+?[\d .()-]{6,24}$/
 
@@ -60,6 +52,7 @@ export const GROUPS = {
     footer: z.array(link, { required_error: "Thiếu menu cuối trang." }).max(MAX_FOOTER, `Menu cuối trang có tối đa ${MAX_FOOTER} mục.`),
   }),
   home: z.object({ sections: sectionsSchema }),
+  design: designSchema,
 } as const
 
 export type GroupName = keyof typeof GROUPS

@@ -14,6 +14,7 @@ const PARTS: Part[] = [
   { to: "contact", name: "Liên hệ", text: "Điện thoại, Zalo, mạng xã hội, địa chỉ, mã số thuế", state: ({ groups: { contact: c } }) => (c.phone || c.email || c.zalo ? null : { text: "Chưa điền", todo: true }) },
   { to: "menu", name: "Menu", text: "Link ở đầu và cuối trang", state: () => null },
   { to: "home", name: "Trang chủ", text: "Đổi chữ, đổi thứ tự, ẩn hoặc thêm phần", state: ({ groups: g }) => ({ text: `${g.home.sections.filter((s) => s.visible).length} phần đang hiện` }) },
+  { to: "design", name: "Trình thiết kế", text: "Màu mực, phông chữ, áo trên trang chủ", state: ({ groups: { design: d } }) => ({ text: `${d.inks.length} màu, ${d.fonts.filter((f) => f.on).length} phông` }) },
   {
     to: "pages", name: "Trang", text: "Liên hệ, chính sách và các trang khác",
     state: ({ pages }) => {
