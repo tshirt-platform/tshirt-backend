@@ -344,10 +344,11 @@ Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, 
 | POST, DELETE | `/store/carts/:id/discount-code` | Put one code on a cart (replacing the one it had), or take it off. Limited to 20 tries in 10 minutes per network |
 | GET, POST | `/admin/quantity-discounts` | The page Cài đặt > Giảm theo số lượng |
 
-- `src/modules/shop-promotion` is Medusa's Promotion Module with our service in it: same tables and migrations. Carts, draft orders and order
-  edits all end up in its `computeActions`, so the rules below hold everywhere and no workflow hook is needed for them
+- `src/modules/shop-promotion` is Medusa's Promotion Module with our service in it: same tables and migrations. Carts and draft orders go
+  through its `computeActions`. An order that was placed does not: see "Changing an order" below
 - Every row "from N: P%" is an automatic promotion `GIAM-TU-<N>-AO` whose rules look at `total_pieces`, counted there from the lines. Each
-  ends where the next begins, so only one applies. The promotions are the setting; edit them on our page only
+  ends where the next begins, so only one applies. The promotions are the setting; edit them on our page only. Saving updates them in
+  place, so their ids stay, and writes nothing when nothing changed
 - The discount by quantity comes first and a code works on what is left. With `combine` off only the one that takes more off counts
 - Medusa leaves fractions of a dong: `whole-amounts.ts` rounds each code once over the cart and divides that over the lines
 - Medusa does not work promotions out again when a cart is completed. `discountRefusal` (`lib/discounts/cart.ts`) does, from the one
@@ -357,11 +358,27 @@ Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, 
 - `discountsOf(order)` (`lib/discounts/order.ts`) lists the discounts of an order; load `DISCOUNT_FIELDS` for it
 - An order of 0 dong has no payment at all: nothing to transfer and nothing to collect
 
+Changing an order (`lib/discounts/reprice.ts`, called around the admin routes by `order-change-door.ts`):
+- Medusa leaves the discounts of an edited order at their old amounts unless the change has `carry_over_promotions`, which is off, not in the
+  dashboard and refuses fixed amounts. We work them out after every step of an edit, claim or exchange, so the preview has them, and again
+  before it is confirmed. Code that changes orders without these routes has to call `repriceChange` itself
+- An order is priced by the discounts of the day it was placed, not by today's: the tiers, `combine` and its codes are noted in the
+  `order-terms` module at `order.placed`. A customer neither loses nor gains by what the shop changed later
+- A code stays although it expired, ran out, was changed, switched off or deleted, and is not counted as used again. Only its conditions
+  about what is in the order are checked again, not those about the customer
+- Orders from before `order-terms` are looked up in the promotions, deleted ones included. What cannot be found is refused in Vietnamese
+- In an edit the tier follows the number of pieces, up and down. Claims and exchanges never lower it, and a code for delivery does not pay
+  for their shipping. A plain return changes no price: pieces are given back at what was paid. With a fixed amount that does not divide
+  evenly the total then has a fraction, which the ledger and the print board round
+- Draft orders are not placed yet and use today's discounts
+- Cancelling an exchange or claim after it was requested leaves a fixed amount divided as it was for the exchange
+
 Making a code, in the admin under Promotions > Create:
 - Percentage: "Percentage off order", method "Promotion code", status Active, value 10
 - Fixed amount: "Amount off order", the same, currency VND, value 50000. It is taken off once per order, not per piece
 - Certain products only: the "off product" types. Delivery: "Free shipping"; customers can enter it once a way of delivery is chosen
 - Last day and number of uses: in the Campaign step. The admin has no field for a minimum order amount
+
 ## Emails
 
 Set up in Cài đặt > Email (SMTP through nodemailer, group `emails` in `shop-settings`, password encrypted); off until then.

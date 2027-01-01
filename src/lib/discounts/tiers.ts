@@ -61,10 +61,23 @@ export function tierPromotions({ enabled, combine, tiers }: QuantityTiers): Crea
 }
 
 interface StoredPromotion {
+  id?: string
   code?: string | null
+  rules?: { id: string; operator?: string | null; values?: { value?: string | null }[] | null }[] | null
   status?: string | null
   metadata?: Record<string, unknown> | null
   application_method?: { value?: unknown } | null
+}
+
+const sortedRules = (rules: { operator?: string | null; values?: unknown }[] | null | undefined): string =>
+  JSON.stringify((rules ?? []).map((r) => `${r.operator} ${[r.values].flat().map((v) => (v as { value?: string } | null)?.value ?? v)}`).sort())
+
+/** Whether what is stored is already what is wanted, and if not, whether its rules differ too */
+export function tierChange(stored: StoredPromotion, wanted: CreatePromotionDTO): { rules: boolean } | null {
+  const rules = sortedRules(stored.rules) !== sortedRules(wanted.rules)
+  const same = stored.status === wanted.status && stored.metadata?.combine === wanted.metadata?.combine
+    && Number(stored.application_method?.value) === Number(wanted.application_method.value)
+  return same && !rules ? null : { rules }
 }
 
 export function tiersFrom(promotions: StoredPromotion[]): QuantityTiers {

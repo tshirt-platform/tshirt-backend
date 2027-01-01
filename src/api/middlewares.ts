@@ -3,6 +3,7 @@ import {
   type MedusaNextFunction, type MedusaRequest, type MedusaResponse,
 } from "@medusajs/framework/http"
 import { refusePromoCodes } from "../lib/discounts/one-door"
+import { pricedChange, pricedPreview } from "../lib/discounts/order-change-door"
 import { valuesOf } from "../lib/refusal"
 
 const adminAuth = authenticate("user", ["session", "bearer"])
@@ -57,6 +58,12 @@ export default defineMiddlewares({
     { matcher: "/admin/content-pages/:id", method: ["POST"], bodyParser: { sizeLimit: "1mb" } },
     { matcher: "/admin/quantity-discounts*", middlewares: [adminAuth] },
     { matcher: "/store/carts*", method: ["POST", "DELETE"], middlewares: [refusePromoCodes] },
+    // Medusa forgets the discounts of an order that is changed: see lib/discounts/reprice.ts
+    { matcher: "/admin/order-edits/*", method: ["POST", "DELETE"], middlewares: [adminAuth, pricedChange("order-edits")] },
+    { matcher: "/admin/claims/*", method: ["POST", "DELETE"], middlewares: [adminAuth, pricedChange("claims")] },
+    { matcher: "/admin/exchanges/*", method: ["POST", "DELETE"], middlewares: [adminAuth, pricedChange("exchanges")] },
+    { matcher: "/admin/order-changes/*", method: ["POST"], middlewares: [adminAuth, pricedChange("order-changes")] },
+    { matcher: "/admin/orders/:id/preview", method: ["GET"], middlewares: [adminAuth, pricedPreview] },
     { matcher: "/admin/emails*", middlewares: [adminAuth] },
     // Signed over its raw bytes, which the route reads itself
     { matcher: "/webhooks/sepay", method: ["POST"], bodyParser: false },

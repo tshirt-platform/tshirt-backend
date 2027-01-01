@@ -61,6 +61,27 @@ moduleIntegrationTestRunner<ShopPromotionService>({
         expect(await service.readQuantityTiers()).toEqual({ enabled: false, combine: true, tiers: [] })
       })
 
+      it("keeps the promotion of a row that stays, and writes nothing when nothing changed", async () => {
+        const rows = async () => Object.fromEntries((await service.listPromotions({ is_automatic: true } as never, { relations: ["rules"] }))
+          .map((p) => [p.code, { id: p.id, at: String((p as { updated_at?: unknown }).updated_at), rules: p.rules?.map((r) => r.id).sort() }]))
+        const first = await rows()
+        await save([{ from: 10, percent: 10 }, { from: 5, percent: 5 }])
+        expect(await rows()).toEqual(first)
+
+        await save([{ from: 5, percent: 7 }, { from: 8, percent: 9 }, { from: 10, percent: 10 }], true, false)
+        const second = await rows()
+        expect(second["GIAM-TU-5-AO"].id).toBe(first["GIAM-TU-5-AO"].id)
+        expect(second["GIAM-TU-10-AO"].id).toBe(first["GIAM-TU-10-AO"].id)
+        const ten = [line("a", 10, 100000)]
+        expect((await off([line("a", 7, 100000)])).sums).toEqual({ "GIAM-TU-5-AO": 49000 })
+        expect((await off([line("a", 9, 100000)])).sums).toEqual({ "GIAM-TU-8-AO": 81000 })
+        expect((await off(ten)).sums).toEqual({ "GIAM-TU-10-AO": 100000 })
+        expect((await service.readQuantityTiers()).combine).toBe(false)
+        await save([{ from: 5, percent: 7 }])
+        expect((await off(ten)).sums).toEqual({ "GIAM-TU-5-AO": 70000 })
+        expect((await rows())["GIAM-TU-5-AO"].id).toBe(first["GIAM-TU-5-AO"].id)
+      })
+
       it("comes before a code, which then works on what is left", async () => {
         await code("BOT50", "fixed", 50000)
         await code("SALE20", "percentage", 20)

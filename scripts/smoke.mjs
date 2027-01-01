@@ -128,7 +128,7 @@ await step("discounts come from the server", async () => {
   const { data } = await call("GET", "/store/quantity-discounts")
   expect(Array.isArray(data.tiers), "no list of discounts by quantity")
   const unknown = await call("POST", `/store/carts/${ctx.cart}/discount-code`, { body: { code: "SMOKE-NO-SUCH-CODE" } })
-  expect(unknown.status === 400 && unknown.data.reason === "unknown", `unknown code: ${unknown.status}`)
+  expect(unknown.status === 400 && unknown.data.code === "discount_unknown", `unknown code: ${unknown.status}`)
   const around = await call("POST", `/store/carts/${ctx.cart}/promotions`, { body: { promo_codes: ["X"] } })
   expect(around.status === 400, `Medusa's own route for codes is open: ${around.status}`)
   const lines = (await call("GET", `/store/carts/${ctx.cart}?fields=items.subtotal,items.quantity,item_total`)).data.cart
