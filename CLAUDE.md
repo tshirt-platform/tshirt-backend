@@ -352,6 +352,30 @@ Ready-made designs customers start from, edited on the "Mẫu thiết kế" page
 - The first seven come from `src/migration-scripts/seed-design-templates.ts` (once per database; deleted ones stay deleted). Their pictures are in `assets/`, which `pnpm build` copies into the build: a bare `medusa build` leaves them out
 - Orders and saved designs carry their own copy and do not depend on a template
 
+## AI Pictures
+
+A customer describes a picture in the editor, chooses one of a few and puts it on the shirt. Set up in Cài đặt > Tạo ảnh AI; off until then.
+
+| Method | Route | Action |
+|---|---|---|
+| GET, POST | `/store/ai-pictures` | Whether the tool is offered; start drawing (answers 202 at once) |
+| GET | `/store/ai-pictures/:id`, `/:id/:index` | How a request is doing; one of its pictures |
+| GET, POST | `/admin/ai-pictures/settings`, POST `/check` | Settings with usage and cost; try a key without making a picture |
+
+- One image service = one `PictureProvider` (`src/lib/ai-pictures/provider.ts`), listed in `providers.ts`. Nothing else knows a company's name.
+  Only the stand-in exists so far; it is left out in production, so there the tool cannot be switched on yet
+- The stand-in takes any key that does not start with `wrong`. `[refuse]`, `[fail]` and `[slow]` in a description bring out those cases
+- Keys are encrypted in `shop-settings` (group `ai_pictures`), one per service, and never leave the server
+- Money: `claim()` in `src/modules/ai-picture` reserves pictures under a Postgres advisory lock before anything is drawn. It holds the
+  daily limits (Vietnam's day) and one job at a time per customer. `request_key` makes a repeated click find the first job
+- `charged` only goes down when the service is sure it asked nothing. A `PictureError` without `charged` counts in full, and nothing is tried twice
+- The visitor id comes from the browser and can be changed by anyone; the shop's daily limit is what caps the bill
+- Addresses are counted by network (`networkOf`): a whole IPv6 /64 is one customer
+- File names are written to the job before the files are stored, so only those of a `done` job are sure to exist. A former bucket that is
+  gone only gives a warning in the clean-up; the storage in use has to answer before a job is forgotten
+- Pictures must be whole PNGs with transparency (`pictureProblem`). They are kept under `ai-pictures/` for a week, then
+  `src/jobs/clear-ai-pictures.ts` removes them and what the customer typed. Designs carry their own copy
+
 ## Lessons Learned
 
 ### defineLink — Custom module `linkable` is empty at import time
