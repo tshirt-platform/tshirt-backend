@@ -72,7 +72,8 @@ class ShopSettingsService extends MedusaService({ ShopSetting }) {
     await lockByName(shared, `shop-settings/${name}`)
     const [row] = await this.listShopSettings({ key: name }, { take: 1 }, shared)
     const value = next(row ? (row.value as Record<string, unknown>) : null, row ? new Date(row.updated_at).toISOString() : null)
-    if (row) await this.updateShopSettings({ id: row.id, value }, shared)
+    // By hand, because updateShopSettings merges: a key that is no longer in the value would stay
+    if (row) await shared.transactionManager?.execute("update shop_setting set value = ?::jsonb, updated_at = clock_timestamp() where id = ?", [JSON.stringify(value), row.id])
     else await this.createShopSettings({ key: name, value, secrets: null }, shared)
   }
 
