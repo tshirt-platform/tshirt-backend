@@ -33,6 +33,7 @@ module.exports = defineConfig({
     // Medusa's own promotions with discounts by quantity and whole dong added
     { key: "promotion", resolve: "./src/modules/shop-promotion" },
     { resolve: "./src/modules/order-email" },
+    { resolve: "./src/modules/order-terms" },
     {
       resolve: "@medusajs/medusa/payment",
       options: {
