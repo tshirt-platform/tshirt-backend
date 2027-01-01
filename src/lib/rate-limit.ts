@@ -1,6 +1,11 @@
+export interface Verdict {
+  allowed: boolean
+  retryAfterSeconds: number
+}
+
 export interface RateLimiter {
   /** Counts one attempt for the key; `retryAfterSeconds` says when a refused key may try again */
-  hit(key: string): { allowed: boolean; retryAfterSeconds: number }
+  hit(key: string): Verdict
 }
 
 /**

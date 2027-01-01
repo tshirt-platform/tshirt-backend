@@ -39,10 +39,12 @@ S3_PUBLIC_URL=
 S3_FORCE_PATH_STYLE=
 # Extra origins the print package may download design files from (comma separated). The shop's own storage needs no entry
 DESIGN_FILE_ORIGINS=
-# Used to build file URLs in development
+# This server's own public address: file URLs on disk, links to the admin in emails, and where the clean-up of designs may run
 BACKEND_PUBLIC_URL=http://localhost:9000
 # Seconds a print package may spend on making AI pictures sharp (5 to 600). Keep it well under the timeout of the proxy
 SHARPEN_SECONDS=40
+# "true" lets a production server send mail through a host in its own network, or on an unusual port
+SMTP_PRIVATE_HOSTS=
 ```
 
 ## Folder Structure
@@ -298,7 +300,11 @@ The storefront saves designs through this service; it is the only place with buc
 - Sizes and positions given to the shop are those of the ink. The frame in `placement` is only the area a customer could
   design in: never present it as the print size. Without the renderer the package holds the original file and no size
 - Limits: png 80 MB, jpg 10 MB, json 5 MB
-- Not yet done: clearing files of designs that never became an order
+- Clean-up (`src/lib/design-cleanup`, nightly `clear-old-designs`, off until an admin switches it on in Lưu trữ file): removes
+  designs older than the chosen days (drafts, which have no `jpg`, at least 90) that no order, print job or cart item mentions.
+  A table or a place that cannot be read means nothing is removed. A new table that keeps design addresses has to be added to
+  `references.ts`. It only runs at the `BACKEND_PUBLIC_URL` it was switched on at, so a copy of the database elsewhere removes nothing,
+  and in production not without a public `BACKEND_PUBLIC_URL`
 
 ## Payments (COD, deposit, bank transfer through SePay)
 
@@ -330,6 +336,76 @@ Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, 
 - `SEPAY_API_URL` points reconciliation at a stand-in for tests
 - `pnpm test:integration:modules` runs the ledger against a real Postgres (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`)
 
+## Discount Codes and Discounts by Quantity
+
+| Method | Route | Action |
+|---|---|---|
+| GET | `/store/quantity-discounts` | The rows that are on, for the hints in the store |
+| POST, DELETE | `/store/carts/:id/discount-code` | Put one code on a cart (replacing the one it had), or take it off. Limited to 20 tries in 10 minutes per network |
+| GET, POST | `/admin/quantity-discounts` | The page Cài đặt > Giảm theo số lượng |
+
+- `src/modules/shop-promotion` is Medusa's Promotion Module with our service in it: same tables and migrations. Carts and draft orders go
+  through its `computeActions`. An order that was placed does not: see "Changing an order" below
+- Every row "from N: P%" is an automatic promotion `GIAM-TU-<N>-AO` whose rules look at `total_pieces`, counted there from the lines. Each
+  ends where the next begins, so only one applies. The promotions are the setting; edit them on our page only. Saving updates them in
+  place, so their ids stay, and writes nothing when nothing changed
+- The discount by quantity comes first and a code works on what is left. With `combine` off only the one that takes more off counts
+- Medusa leaves fractions of a dong: `whole-amounts.ts` rounds each code once over the cart and divides that over the lines
+- Medusa does not work promotions out again when a cart is completed. `discountRefusal` (`lib/discounts/cart.ts`) does, from the one
+  `validate` handler completeCartWorkflow can have (`workflows/hooks/check-cart.ts`)
+- `promo_codes` is refused on Medusa's own cart routes (`one-door.ts`): they tell which codes exist and have no limit on guessing
+- Texts of refusals are in `code-problem.ts`. A code that is off, not started or for certain customers reads like an unknown one
+- `discountsOf(order)` (`lib/discounts/order.ts`) lists the discounts of an order; load `DISCOUNT_FIELDS` for it
+- An order of 0 dong has no payment at all: nothing to transfer and nothing to collect
+
+Changing an order (`lib/discounts/reprice.ts`, called around the admin routes by `order-change-door.ts`):
+- Medusa leaves the discounts of an edited order at their old amounts unless the change has `carry_over_promotions`, which is off, not in the
+  dashboard and refuses fixed amounts. We work them out after every step of an edit, claim or exchange, so the preview has them, and again
+  before it is confirmed. Code that changes orders without these routes has to call `repriceChange` itself
+- An order is priced by the discounts of the day it was placed, not by today's: the tiers, `combine` and its codes are noted in the
+  `order-terms` module at `order.placed`. A customer neither loses nor gains by what the shop changed later
+- A code stays although it expired, ran out, was changed, switched off or deleted, and is not counted as used again. Only its conditions
+  about what is in the order are checked again, not those about the customer
+- Orders from before `order-terms` are looked up in the promotions, deleted ones included. What cannot be found is refused in Vietnamese
+- In an edit the tier follows the number of pieces, up and down. Claims and exchanges never lower it, and a code for delivery does not pay
+  for their shipping. A plain return changes no price: pieces are given back at what was paid. With a fixed amount that does not divide
+  evenly the total then has a fraction, which the ledger and the print board round
+- Draft orders are not placed yet: Medusa prices their edits with today's discounts and `repriceChange` leaves them alone
+- An order from before the first row by quantity gets none when it is changed
+- Cancelling an exchange or claim after it was requested leaves a fixed amount divided as it was for the exchange
+
+Making a code, in the admin under Promotions > Create:
+- Percentage: "Percentage off order", method "Promotion code", status Active, value 10
+- Fixed amount: "Amount off order", the same, currency VND, value 50000. It is taken off once per order, not per piece
+- Certain products only: the "off product" types. Delivery: "Free shipping"; customers can enter it once a way of delivery is chosen
+- Last day and number of uses: in the Campaign step. The admin has no field for a minimum order amount
+
+## Emails
+
+Set up in Cài đặt > Email (SMTP through nodemailer, group `emails` in `shop-settings`, password encrypted); off until then.
+
+| Method | Route | Action |
+|---|---|---|
+| GET, POST | `/admin/emails/settings`, POST `/check`, `/preview`, `/try` | Settings (switching on needs a connection that works), connection test, preview, trial email |
+| GET | `/admin/emails/log?order_id=` | Emails of an order; without it those of the last week that failed |
+| POST | `/admin/emails/log/:id/resend`, `/log/retry-failed` | Send again |
+
+- Anything that changes where an order stands calls `orderChanged(scope, orderId)` (`src/lib/emails/notice.ts`) without waiting. It reads
+  the order as it is and works out which emails are due (`due.ts`), so callers never name an email and may call twice. Calls today:
+  `order.placed` and `order.canceled` subscriber, the print-board and print-orders routes, and `settle()` for all money
+- `src/modules/order-email` is the log: one row per order and kind (unique), claimed with `skip locked`. That is what sends each email once
+- `src/jobs/send-order-emails.ts` retries every minute (6 tries) and looks every 5 minutes for changes whose event was lost
+- Only a connection that breaks after the whole message was handed over is `uncertain`: never sent again by itself, an admin decides.
+  Anything earlier is tried again (`failures.ts`), and trouble with the server itself (`outage`) ends the round so the queue keeps its tries
+- Emails of one order to the same reader go out in the order of `event_at`. Before sending, `outdated()` skips what no longer fits the
+  order, also after "Gửi lại tất cả". Only `by_hand` (the button on one email) goes past that, after a warning
+- In production the mail server's name is looked up again for every round and must be public (`mail-host.ts`)
+- Nothing from before a kind was switched on, and nothing older than 3 days, is sent
+- A new kind or placeholder goes in `kinds.ts` / `placeholders.ts`. Values are escaped after the markdown was read: never build HTML from
+  order data elsewhere. `{link_don}` holds the order number only
+- Name, logo, colours, contact and how an order number is written (text `order.number`) come from `src/lib/shop-brand.ts`, the only file that knows where they are stored
+- Tests use `tests/helpers/smtp-stand-in.ts`. Never connect to a real mail server from a test
+
 ## Print Setup per Product
 
 Stored at `product.metadata.print_config` and edited in the "Cấu hình in" widget (`src/admin/widgets/product-print-config.tsx`): type, measurements, print method, quality and one frame per side.
@@ -353,6 +429,50 @@ Ready-made designs customers start from, edited on the "Mẫu thiết kế" page
 - Pictures are served through `/store/design-templates/:id/(picture|thumb)`, never from the bucket, so a canvas can read them without CORS. A key never changes what it shows
 - The first seven come from `src/migration-scripts/seed-design-templates.ts` (once per database; deleted ones stay deleted). Their pictures are in `assets/`, which `pnpm build` copies into the build: a bare `medusa build` leaves them out
 - Orders and saved designs carry their own copy and do not depend on a template
+
+## Site Content
+
+Everything the store says and looks like, edited on the "Nội dung" pages (`src/admin/routes/content/`). Nothing of it belongs in code.
+
+| Method | Route | Action |
+|---|---|---|
+| GET | `/store/site` | Name, colours, contact, menus, home page, changed texts and the list of published pages |
+| GET | `/store/pages/:slug` | One published page, with `{dien_thoai}` and the like filled in |
+| GET | `/store/site-files/:name`, `/site-files/:name` | An uploaded picture. Medusa wants the publishable key under `/store`; the other one is for browsers |
+| GET, PUT | `/admin/site`, `/admin/site/:group` | All settings; save one group (brand, seo, status, delivery, contact, menus, home, design) |
+| GET, PUT | `/admin/site/texts` | The store's own texts (asked from its `/api/texts-catalog`, found through `STORE_CORS`) and the shop's wordings |
+| POST | `/admin/site/files?use=` | Upload a picture (raw body): logo, favicon, share, content. SVG is refused |
+| GET, POST, DELETE, PUT | `/admin/content-pages[/:id]`, `/order` | Pages in markdown, their order |
+
+- One group = one row in `shop-settings` (`site_<group>`, `site_texts`), so groups never overwrite each other. Saving sends the
+  `version` the form was filled from; an outdated one answers 409. Rules are in `src/lib/site/groups.ts`, defaults in `defaults.ts`
+- A new field needs a default in `SITE_DEFAULTS`: `readGroup` fills it in for shops that saved before it existed
+- `ShopSettingsService.change()` replaces a value under a lock. `save()` merges it, so a key left out stays there
+- Links go through `links.ts` and markdown through `markdownProblem`; never accept an address that did not. Pictures are kept as
+  `/api/site-files/<name>` (the store's proxy); `adminPicture()` turns that into this server's address
+- Group `design` ("Trình thiết kế"): inks, fonts, the T-shirt of the home page. It is only an offer: scenes and templates carry their own hex
+  and font, so taking one away changes nothing that was saved. A font's `id` is its entry in `TEMPLATE_FONTS` and never changes; `name` is what
+  people read, also in the template editor. Ink and font names are kept here only, not among the interface texts
+- `selling.max_quantity` is the most of one line in a cart. `src/workflows/hooks/limit-quantity.ts` refuses more while adding and changing,
+  `check-cart.ts` when the order is placed (the limit may have come down since)
+- The same files as in tshirt-store, held together by hashes in `tests/unit/lib/site/{markdown.fixture,derive-colors}.json`:
+  `markdown/{blocks,inline,marks}.ts` and `derive-colors.ts`. Copy a changed file and its JSON to the other repo. `markdown/href.ts` differs
+- Repeated from tshirt-store, change both: `fonts.ts` (heading fonts), the anchors in `src/admin/lib/places.ts`
+- Closing the shop is refused on the server: `src/workflows/hooks/check-cart.ts`. Medusa takes one handler for that hook, so
+  anything else that may stop an order is added to its `CHECKS`
+- Starter pages come from `src/migration-scripts/seed-site-content.ts` (once per database). `[điền vào đây]` marks what only the
+  shop knows; the admin warns before such a page is published. Never write a promise on the shop's behalf there
+- Uploaded pictures are not cleaned up when nothing uses them any more
+
+## Refusals
+What a customer may meet is refused with a code the store has its own, editable text for (`src/lib/refusal.ts`).
+- In a route: `refuse(res, 400, { code: "order_not_found", message: "..." })`. Too many tries: `askedTooOften`
+- In a workflow or a hook: `throw refusedError({ code, message, values })`. It survives Medusa's workflow errors because it is a
+  `MedusaError` of type `not_allowed`; `values` are added to the answer by the error handler in `src/api/middlewares.ts`
+- Never rename a code: the store finds its text by it (`lib/refusals.ts` there). The message stays in Vietnamese for a store that does not know the code
+- `values` are only what the text needs (`deposit_changed` has `percent`, `shop_closed` has `notice`)
+- Group `selling` of the site settings holds the most of one item and the products on a page. `hooks/limit-quantity.ts` holds the
+  first when a line is added or changed, `check-cart.ts` when the order is placed (`too_many_of_one`, with `most`)
 
 ## AI Pictures
 

@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { orderChanged } from "../../../../../lib/emails/notice"
 
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const { id } = req.params
@@ -7,6 +8,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   try {
     await printOrderService.cancel(id)
     const printJob = await printOrderService.retrievePrintJob(id)
+    void orderChanged(req.scope, printJob.order_id)
     res.json({ print_job: printJob })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

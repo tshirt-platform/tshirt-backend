@@ -1,4 +1,5 @@
-import { MedusaService } from "@medusajs/framework/utils"
+import { InjectTransactionManager, MedusaContext, MedusaService } from "@medusajs/framework/utils"
+import { lockByName, type Shared } from "../../lib/advisory-lock"
 import { hint, open, seal, SettingsLockedError } from "./crypto"
 import ShopSetting from "./models/shop-setting"
 
@@ -56,6 +57,24 @@ class ShopSettingsService extends MedusaService({ ShopSetting }) {
     const data = { value, secrets: Object.keys(secrets).length > 0 ? seal(name, secrets) : null }
     if (row) await this.updateShopSettings({ id: row.id, ...data })
     else await this.createShopSettings({ key: name, ...data })
+  }
+
+  /**
+   * Replaces a group's value with what `next` makes of the one stored at that very moment: nobody else can save the
+   * same group in between. `version` changes with every save and is null for a group never saved. Keys stay as they are
+   */
+  @InjectTransactionManager()
+  async change(
+    name: string,
+    next: (value: Record<string, unknown> | null, version: string | null) => Record<string, unknown>,
+    @MedusaContext() shared: Shared = {}
+  ): Promise<void> {
+    await lockByName(shared, `shop-settings/${name}`)
+    const [row] = await this.listShopSettings({ key: name }, { take: 1 }, shared)
+    const value = next(row ? (row.value as Record<string, unknown>) : null, row ? new Date(row.updated_at).toISOString() : null)
+    // By hand, because updateShopSettings merges: a key that is no longer in the value would stay
+    if (row) await shared.transactionManager?.execute("update shop_setting set value = ?::jsonb, updated_at = clock_timestamp() where id = ?", [JSON.stringify(value), row.id])
+    else await this.createShopSettings({ key: name, value, secrets: null }, shared)
   }
 
   private openOrLocked(name: string, sealed: string | null): { secrets: Record<string, string>; locked: boolean } {

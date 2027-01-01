@@ -1,6 +1,7 @@
 import type { FormEvent } from "react"
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { Button, Container, Heading, RadioGroup, Skeleton, Text } from "@medusajs/ui"
+import { Cleanup } from "../../../components/storage/Cleanup"
 import { FormerPlaces } from "../../../components/storage/FormerPlaces"
 import { StorageNow } from "../../../components/storage/StorageNow"
 import { R2Steps, S3Steps } from "../../../components/storage/StorageSteps"
@@ -69,6 +70,7 @@ const StoragePage = () => {
       </Container>
 
       <FormerPlaces places={view.former} disabled={busy !== null} onForget={store.forget} />
+      <Cleanup />
     </div>
   )
 }

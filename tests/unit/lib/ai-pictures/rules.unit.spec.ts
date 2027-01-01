@@ -71,10 +71,10 @@ describe("settings", () => {
 describe("viewJob", () => {
   const job = { id: "a", status: "running", failure: null, files: null, created_at: new Date(0), prompt: "secret" } as unknown as Job
   it("waits, then gives up on a job whose server went away", () => {
-    expect(viewJob(job, 60_000)).toEqual({ id: "a", status: "running", pictures: 0, message: null })
-    expect(viewJob(job, 6 * 60_000)).toMatchObject({ status: "failed", message: expect.stringContaining("thử lại") })
+    expect(viewJob(job, 60_000)).toEqual({ id: "a", status: "running", pictures: 0, message: null, code: null })
+    expect(viewJob(job, 6 * 60_000)).toMatchObject({ status: "failed", message: expect.stringContaining("thử lại"), code: "ai_failed" })
   })
   it("says how many pictures there are and nothing about what was asked", () => {
-    expect(viewJob({ ...job, status: "done", files: ["x", "y"] })).toEqual({ id: "a", status: "done", pictures: 2, message: null })
+    expect(viewJob({ ...job, status: "done", files: ["x", "y"] })).toEqual({ id: "a", status: "done", pictures: 2, message: null, code: null })
   })
 })

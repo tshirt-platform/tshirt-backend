@@ -3,7 +3,7 @@ import { Readable } from "node:stream"
 import {
   DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client,
 } from "@aws-sdk/client-s3"
-import { bucketAddress, type FileStore, type S3Settings } from "./storage"
+import { bucketAddress, type FileStore, type S3Settings, type StoredFile } from "./storage"
 
 /** How long a bucket may stay silent. Not a limit on the whole transfer: 80 MB over a slow line takes minutes */
 export const IDLE_TIMEOUT_MS = 30_000
@@ -111,14 +111,20 @@ export class S3DesignStorage implements FileStore {
 
   async list(prefix: string): Promise<string[]> {
     const keys: string[] = []
+    for await (const { key } of this.browse(prefix)) keys.push(key)
+    return keys
+  }
+
+  async *browse(prefix: string): AsyncGenerator<StoredFile> {
     let ContinuationToken: string | undefined
     do {
       const page = await this.client.send(
         new ListObjectsV2Command({ Bucket: this.settings.bucket, Prefix: prefix, ContinuationToken })
       )
-      for (const { Key } of page.Contents ?? []) if (Key) keys.push(Key)
+      for (const { Key, Size, LastModified } of page.Contents ?? []) {
+        if (Key) yield { key: Key, size: Size ?? 0, modified: LastModified ?? null }
+      }
       ContinuationToken = page.NextContinuationToken
     } while (ContinuationToken)
-    return keys
   }
 }

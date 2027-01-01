@@ -3,6 +3,7 @@ import { Button, Heading, Text } from "@medusajs/ui"
 import { MAX_LINES } from "../../../lib/design-templates/lines"
 import { addedLine, readingOrder, type DraftLine } from "../../lib/template-lines"
 import { LineEditor } from "./LineEditor"
+import { useFontNames } from "./useFontNames"
 
 type Props = {
   lines: DraftLine[]
@@ -15,6 +16,7 @@ type Props = {
 }
 
 export function LinesEditor({ lines, heightOf, autoFocus, order, onChange, onOrder }: Props) {
+  const fontNames = useFontNames()
   function add() {
     const next = [...lines, addedLine(lines)]
     onChange(() => next)
@@ -34,6 +36,7 @@ export function LinesEditor({ lines, heightOf, autoFocus, order, onChange, onOrd
       <ul className="flex flex-col gap-y-2">
         {order.map((index, i) => (
           <LineEditor
+            fontNames={fontNames}
             key={index}
             line={lines[index]}
             number={i + 1}
