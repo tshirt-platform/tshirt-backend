@@ -20,7 +20,7 @@ export function FailedSection() {
     setBusy(true)
     try {
       const count = await retryFailed()
-      toast.success(count > 0 ? `Đang gửi lại ${count} mail` : "Không có mail nào gửi lại được ngay. Hãy bấm Gửi lại ở từng mail.")
+      toast.success(count > 0 ? `Đang gửi lại ${count} mail. Mail nào không còn đúng với đơn thì được bỏ qua.` : "Không có mail nào gửi lại được ngay. Hãy bấm Gửi lại ở từng mail.")
       await new Promise((done) => setTimeout(done, 3000))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Không gửi lại được")
@@ -35,7 +35,7 @@ export function FailedSection() {
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-6">
         <div>
           <Heading level="h2">{found.count} mail không gửi được trong 7 ngày qua</Heading>
-          <Text size="small" className="text-ui-fg-subtle">Sửa lỗi xong thì gửi lại ở đây hoặc trong trang của đơn.</Text>
+          <Text size="small" className="text-ui-fg-subtle">Sửa lỗi xong thì gửi lại ở đây. Mail không còn đúng với đơn sẽ chuyển thành Bỏ qua, lý do ghi trong trang của đơn.</Text>
         </div>
         <Button type="button" size="small" variant="secondary" isLoading={busy} onClick={all}>Gửi lại tất cả</Button>
       </div>

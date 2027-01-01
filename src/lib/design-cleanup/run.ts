@@ -3,7 +3,7 @@ import { getDesignStorage } from "../design-storage"
 import type { FileStore } from "../design-storage"
 import { DesignList, oldEnough, type StoredDesign } from "./plan"
 import { hasOrderedDesigns, keepReferenced } from "./references"
-import { lastResult, ownAddress, readCleanup, saveResult, type CleanupResult } from "./settings"
+import { hasOwnAddress, lastResult, ownAddress, readCleanup, saveResult, type CleanupResult } from "./settings"
 
 /** Why nothing may be removed, in words for the admin */
 export class CleanupRefused extends Error {}
@@ -69,6 +69,10 @@ export async function runCleanup(container: MedusaContainer): Promise<CleanupRes
   const { enabled, days, address } = await readCleanup(container)
   const logger = container.resolve("logger")
   if (!enabled) return null
+  if (!hasOwnAddress()) {
+    logger.warn("Clean-up of designs needs BACKEND_PUBLIC_URL, this server's own public address. Nothing is removed")
+    return null
+  }
   if (address !== ownAddress()) {
     logger.warn(`Clean-up of designs was switched on at ${address}, not here (${ownAddress()}). Nothing is removed`)
     return null

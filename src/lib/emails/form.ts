@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { isPrivateHost, resolvesToPrivate } from "../public-host"
 import { isEmail } from "./addresses"
+import { publicOnly } from "./mail-host"
 import { KIND_INFO, KINDS, type Kind } from "./kinds"
 import { templateProblem } from "./placeholders"
 import { PRESETS, SECURITIES, type Smtp } from "./settings"
@@ -65,7 +66,7 @@ const MAIL_PORTS = [25, 465, 587, 2525]
 
 /** What may not be connected to from a real shop: an admin's form must not become a way to look round the server's own network */
 export async function smtpProblem(smtp: Smtp, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
-  if (env.NODE_ENV !== "production" || env.SMTP_PRIVATE_HOSTS === "true") return null
+  if (!publicOnly(env)) return null
   if (!MAIL_PORTS.includes(smtp.port)) return `Cổng gửi mail là một trong các số ${MAIL_PORTS.join(", ")}.`
   if (smtp.security === "none" && smtp.user) return "Không gửi mật khẩu qua kết nối không mã hoá. Hãy chọn SSL/TLS hoặc STARTTLS."
   if (isPrivateHost(smtp.host) || (await resolvesToPrivate(smtp.host))) return "Máy chủ này nằm trong mạng nội bộ. Hãy dùng máy chủ mail có địa chỉ công khai."

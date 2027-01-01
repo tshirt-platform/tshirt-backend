@@ -1,6 +1,7 @@
 import type { PrintJobStatus } from "@tshirt-platform/shared"
 import { boardDeps, listAllJobs, loadBoardOrder } from "../print-board/load"
 import type { BoardOrder } from "../print-board/view"
+import { writeOrderNumber, type ShopBrand } from "../shop-brand"
 import { loadPayment } from "../transfer/payment"
 import { adminOrderLink, orderLink, paymentLink } from "./addresses"
 import type { Scope } from "./deps"
@@ -61,7 +62,7 @@ function howToPay(order: BoardOrder, who: string): string {
 }
 
 /** What the placeholders stand for in this order */
-export function factsOf(order: BoardOrder, store: string, note: string | null, reader: Reader): Filled {
+export function factsOf(order: BoardOrder, store: string, note: string | null, reader: Reader, brand: ShopBrand): Filled {
   const p = order.payment
   const shop = reader === "shop"
   const tracking = [...new Set(order.jobs.flatMap((j) => j.tracking_number ?? []))]
@@ -69,7 +70,8 @@ export function factsOf(order: BoardOrder, store: string, note: string | null, r
     values: {
       // The shop has to see what was typed, a customer's own mail must not repeat just anything
       ten_khach: shop ? order.customer.name || "khách chưa ghi tên" : shortWords(order.customer.name) || "bạn",
-      ma_don: `#${order.display_id}`,
+      // The admin writes every order as #12, whatever the store does
+      ma_don: shop ? `#${order.display_id}` : writeOrderNumber(brand, order.display_id),
       ngay_dat: day(order.created_at),
       tong_tien: money(order.total),
       cach_tra_tien: howToPay(order, shop ? "Khách" : "Bạn"),
@@ -94,10 +96,10 @@ export function factsOf(order: BoardOrder, store: string, note: string | null, r
 }
 
 /** The order as it is at the moment of sending */
-export async function loadFacts(scope: Scope, orderId: string, store: string, reader: Reader): Promise<{ email: string; filled: Filled } | null> {
+export async function loadFacts(scope: Scope, orderId: string, store: string, reader: Reader, brand: ShopBrand): Promise<{ email: string; filled: Filled } | null> {
   const order = await loadBoardOrder(boardDeps(scope), orderId)
   if (!order) return null
   const { data } = await scope.resolve("query").graph({ entity: "order", fields: ["id", "metadata"], filters: { id: orderId } })
   const note = (data[0] as { metadata?: Record<string, unknown> | null } | undefined)?.metadata?.note
-  return { email: order.customer.email.trim(), filled: factsOf(order, store, typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : null, reader) }
+  return { email: order.customer.email.trim(), filled: factsOf(order, store, typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : null, reader, brand) }
 }

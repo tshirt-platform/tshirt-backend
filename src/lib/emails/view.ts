@@ -1,7 +1,9 @@
 import { loadBrand } from "../shop-brand"
 import { storeFromCors, storeUrlOf } from "./addresses"
 import { emailLog, loadEmails, type Scope } from "./deps"
-import { KIND_INFO, KINDS } from "./kinds"
+import { outdated } from "./due"
+import { isKind, KIND_INFO, KINDS } from "./kinds"
+import { loadSnapshot } from "./order"
 import { PLACEHOLDERS } from "./placeholders"
 
 const WEEK_MS = 7 * 24 * 3600_000
@@ -38,6 +40,8 @@ export interface EmailLogRow {
   uncertain: boolean
   at: string
   next_try_at: string | null
+  /** Why it no longer fits the order, for a warning before it is sent again all the same */
+  outdated: string | null
 }
 
 export async function listEmails(scope: Scope, filter: object, page: { skip: number; take: number }): Promise<{ emails: EmailLogRow[]; count: number }> {
@@ -45,6 +49,13 @@ export async function listEmails(scope: Scope, filter: object, page: { skip: num
   const ids = [...new Set(rows.map((r) => r.order_id))]
   const { data } = ids.length === 0 ? { data: [] } : await scope.resolve("query").graph({ entity: "order", fields: ["id", "display_id"], filters: { id: ids } })
   const numbers = new Map(data.map((o) => [o.id, Number(o.display_id)]))
+  // Only what can be sent again needs to be held against the order
+  const asked = [...new Set(rows.filter((r) => r.state !== "pending" && r.state !== "sending").map((r) => r.order_id))]
+  const orders = new Map(await Promise.all(asked.map(async (id) => [id, await loadSnapshot(scope, id)] as const)))
+  const outdatedNow = (kind: string, id: string) => {
+    const order = orders.get(id)
+    return order && isKind(kind) ? outdated(kind, order) : null
+  }
   return {
     count,
     emails: rows.map((r) => ({
@@ -53,6 +64,7 @@ export async function listEmails(scope: Scope, filter: object, page: { skip: num
       state: r.state, attempts: r.attempts, error: r.error, uncertain: r.uncertain,
       at: new Date(r.state === "sent" && r.sent_at ? r.sent_at : r.updated_at).toISOString(),
       next_try_at: r.state === "pending" ? new Date(r.next_try_at).toISOString() : null,
+      outdated: outdatedNow(r.kind, r.order_id),
     })),
   }
 }

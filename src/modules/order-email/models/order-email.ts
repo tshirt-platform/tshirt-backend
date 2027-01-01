@@ -14,6 +14,10 @@ const OrderEmail = model.define("order_email", {
   attempts: model.number().default(0),
   /** How often an admin asked for it again */
   resends: model.number().default(0),
+  /** An admin asked for this very one, so it goes out even when the order has moved on since */
+  by_hand: model.boolean().default(false),
+  /** When the thing it tells of happened. Emails of one order go out in this order */
+  event_at: model.dateTime(),
   next_try_at: model.dateTime(),
   claimed_at: model.dateTime().nullable(),
   sent_at: model.dateTime().nullable(),

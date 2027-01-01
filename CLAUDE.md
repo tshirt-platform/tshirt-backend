@@ -303,7 +303,8 @@ The storefront saves designs through this service; it is the only place with buc
 - Clean-up (`src/lib/design-cleanup`, nightly `clear-old-designs`, off until an admin switches it on in Lưu trữ file): removes
   designs older than the chosen days (drafts, which have no `jpg`, at least 90) that no order, print job or cart item mentions.
   A table or a place that cannot be read means nothing is removed. A new table that keeps design addresses has to be added to
-  `references.ts`. It only runs at the `BACKEND_PUBLIC_URL` it was switched on at, so a copy of the database elsewhere removes nothing
+  `references.ts`. It only runs at the `BACKEND_PUBLIC_URL` it was switched on at, so a copy of the database elsewhere removes nothing,
+  and in production not without a public `BACKEND_PUBLIC_URL`
 
 ## Payments (COD, deposit, bank transfer through SePay)
 
@@ -376,11 +377,15 @@ Set up in Cài đặt > Email (SMTP through nodemailer, group `emails` in `shop-
   `order.placed` and `order.canceled` subscriber, the print-board and print-orders routes, and `settle()` for all money
 - `src/modules/order-email` is the log: one row per order and kind (unique), claimed with `skip locked`. That is what sends each email once
 - `src/jobs/send-order-emails.ts` retries every minute (6 tries) and looks every 5 minutes for changes whose event was lost
-- A connection that breaks after the message was handed over is `uncertain`: never sent again by itself, an admin decides
+- Only a connection that breaks after the whole message was handed over is `uncertain`: never sent again by itself, an admin decides.
+  Anything earlier is tried again (`failures.ts`), and trouble with the server itself (`outage`) ends the round so the queue keeps its tries
+- Emails of one order to the same reader go out in the order of `event_at`. Before sending, `outdated()` skips what no longer fits the
+  order, also after "Gửi lại tất cả". Only `by_hand` (the button on one email) goes past that, after a warning
+- In production the mail server's name is looked up again for every round and must be public (`mail-host.ts`)
 - Nothing from before a kind was switched on, and nothing older than 3 days, is sent
 - A new kind or placeholder goes in `kinds.ts` / `placeholders.ts`. Values are escaped after the markdown was read: never build HTML from
   order data elsewhere. `{link_don}` holds the order number only
-- Name, logo, colours and contact come from `src/lib/shop-brand.ts`, the only file that knows where they are stored
+- Name, logo, colours, contact and how an order number is written (text `order.number`) come from `src/lib/shop-brand.ts`, the only file that knows where they are stored
 - Tests use `tests/helpers/smtp-stand-in.ts`. Never connect to a real mail server from a test
 
 ## Print Setup per Product

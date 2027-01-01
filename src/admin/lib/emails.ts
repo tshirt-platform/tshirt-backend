@@ -39,8 +39,8 @@ export async function fetchFailed(limit: number): Promise<{ emails: EmailLogRow[
   return (await call(`/admin/emails/log?limit=${limit}`)).json()
 }
 
-export async function resendEmail(id: string): Promise<void> {
-  await call(`/admin/emails/log/${id}/resend`, json("POST", {}))
+export async function resendEmail(id: string, evenOutdated: boolean): Promise<void> {
+  await call(`/admin/emails/log/${id}/resend`, json("POST", { even_outdated: evenOutdated }))
 }
 
 export async function retryFailed(): Promise<number> {

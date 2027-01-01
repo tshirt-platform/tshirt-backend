@@ -5,6 +5,13 @@ import { formatDate } from "../../lib/print-board"
 
 type Props = { email: EmailLogRow; title: React.ReactNode; onChanged: () => void | Promise<void> }
 
+/** What to know before sending it again */
+function warningsOf({ outdated, uncertain, state }: EmailLogRow): string[] {
+  const twice = uncertain ? "Không rõ mail trước đã đi chưa, nên người nhận có thể nhận hai lần."
+    : state === "sent" ? "Mail này đã gửi rồi. Người nhận sẽ nhận thêm một lần nữa, với thông tin hiện tại của đơn." : null
+  return [outdated && `${outdated} Gửi lúc này có thể làm người nhận hiểu nhầm.`, twice].filter((w) => w !== null)
+}
+
 /** How one email is doing, and the button to send it again */
 export function EmailRow({ email, title, onChanged }: Props) {
   const confirm = usePrompt()
@@ -12,15 +19,14 @@ export function EmailRow({ email, title, onChanged }: Props) {
   const { label, color } = STATE[email.state]
 
   async function resend() {
-    const arrived = email.state === "sent" || email.uncertain
-    if (arrived && !(await confirm({
-      title: "Gửi lại mail này?",
-      description: email.uncertain ? "Không rõ mail trước đã đi chưa, nên người nhận có thể nhận hai lần." : "Mail này đã gửi rồi. Người nhận sẽ nhận thêm một lần nữa, với thông tin hiện tại của đơn.",
-      confirmText: "Gửi lại", cancelText: "Thôi",
+    const warnings = warningsOf(email)
+    if (warnings.length > 0 && !(await confirm({
+      title: email.outdated ? "Mail này không còn đúng với đơn" : "Gửi lại mail này?",
+      description: warnings.join(" "), confirmText: email.outdated ? "Vẫn gửi" : "Gửi lại", cancelText: "Thôi",
     }))) return
     setBusy(true)
     try {
-      await resendEmail(email.id)
+      await resendEmail(email.id, email.outdated !== null)
       toast.success("Đang gửi lại")
       // The answer comes before the mail server has been asked
       await new Promise((done) => setTimeout(done, 2500))

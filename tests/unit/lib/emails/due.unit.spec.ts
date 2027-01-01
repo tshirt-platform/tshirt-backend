@@ -1,5 +1,5 @@
 import type { PrintJobStatus } from "@tshirt-platform/shared"
-import { dueKinds, outdated, type Snapshot } from "../../../../src/lib/emails/due"
+import { dueEmails, outdated, type Snapshot } from "../../../../src/lib/emails/due"
 import { KINDS } from "../../../../src/lib/emails/kinds"
 import { nextSince, readSettings, type Since } from "../../../../src/lib/emails/settings"
 
@@ -12,7 +12,7 @@ const order = (over: Partial<Snapshot> = {}): Snapshot => ({
 })
 const since = (hours: number, kinds: Since["kinds"] = {}): Since => ({ all: ago(hours).toISOString(), kinds })
 const everything = readSettings({ enabled: true, kinds: Object.fromEntries(KINDS.map((k) => [k, { on: true }])) })
-const due = (o: Snapshot, s = since(1000), settings = everything) => dueKinds(o, settings, s, NOW)
+const due = (o: Snapshot, s = since(1000), settings = everything) => dueEmails(o, settings, s, NOW).map((d) => d.kind)
 
 describe("emails an order should have", () => {
   it("tells of a new order, and nothing while emails are off", () => {
@@ -49,6 +49,11 @@ describe("emails an order should have", () => {
     expect([at(23), at(25), at(71), at(73)]).toEqual([false, true, true, false])
     expect(at(25, since(9))).toBe(false)
   })
+  it("reminds after the longest time that can be chosen", () => {
+    const week = { ...everything, reminder_hours: 168 }
+    const waiting = order({ created_at: ago(200), jobs: [], transfer: { waiting: true, released_at: null, received: 0 } })
+    expect(dueEmails(waiting, week, since(1000), NOW)).toEqual([{ kind: "transfer_reminder", at: ago(32) }])
+  })
 })
 
 describe("at the moment of sending", () => {
@@ -57,6 +62,9 @@ describe("at the moment of sending", () => {
     expect(outdated("printing", order({ jobs: jobs(["shipped", 1]) }))).not.toBeNull()
     expect(outdated("shipped", order({ jobs: jobs(["shipped", 1]) }))).toBeNull()
     expect(outdated("order_placed", order({ canceled: true }))).not.toBeNull()
+    expect(outdated("order_placed", order({ jobs: jobs(["delivered", 1]) }))).not.toBeNull()
+    expect(outdated("paid", order({ jobs: jobs(["processing", 1]) }))).not.toBeNull()
+    expect(outdated("paid", order({ jobs: jobs(["proof_approved", 1]) }))).toBeNull()
     expect(outdated("new_order", order({ canceled: true }))).toBeNull()
     expect(outdated("transfer_reminder", order({ transfer: { waiting: false, released_at: ago(1), received: 1 } }))).not.toBeNull()
   })

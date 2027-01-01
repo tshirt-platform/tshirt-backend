@@ -7,12 +7,14 @@ import { outdated } from "./due"
 import { isKind, KIND_INFO } from "./kinds"
 import { loadFacts, loadSnapshot } from "./order"
 import { bodyOf, countsFrom, MAX_AGE_MS, subjectOf } from "./settings"
-import { SendFailure, sendMessage, type Message } from "./smtp"
+import { openMailbox, SendFailure, sendMessage, type Mailbox, type Message } from "./smtp"
 
 const MINUTE_MS = 60_000
 /** Waits before the second, third, ... try. After the last one a person has to look at it */
 export const RETRY_MINUTES = [1, 5, 30, 120, 360]
 const MOST_IN_ONE_RUN = 100
+/** So many in a row that could not be sent are no longer about single addresses */
+const MOST_FAILURES = 3
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const skip = (error: string): Ending => ({ state: "skipped", error })
@@ -35,8 +37,8 @@ async function prepare(scope: Scope, row: OrderEmailRow, loaded: LoadedEmails, b
   const store = storeUrlOf(settings)
   if (!isKind(kind)) return skip("Loại mail này không còn nữa.")
   if (!store) return skip("Chưa biết địa chỉ trang bán hàng để đặt link.")
-  const byHand = row.resends > 0
-  if (!byHand) {
+  // Only somebody who asked for this very email may send what no longer fits the order
+  if (!row.by_hand) {
     const from = countsFrom(settings, since, kind)
     if (from === null) return skip("Loại mail này đang tắt.")
     const made = new Date(row.created_at).getTime()
@@ -46,7 +48,7 @@ async function prepare(scope: Scope, row: OrderEmailRow, loaded: LoadedEmails, b
     if (old) return skip(old)
   }
   const reader = KIND_INFO[kind].to
-  const facts = await loadFacts(scope, row.order_id, store, reader)
+  const facts = await loadFacts(scope, row.order_id, store, reader, brand)
   if (!facts) return skip("Đơn hàng không còn nữa.")
   const to = reader === "shop" ? shopAddressOf(loaded, brand) : facts.email
   if (!isEmail(to)) return { state: "failed", error: to ? "Địa chỉ email người nhận không hợp lệ." : "Chưa có địa chỉ email để gửi tới." }
@@ -61,23 +63,25 @@ export const senderOf = ({ settings }: Pick<LoadedEmails, "settings">, brand: Sh
   replyTo: settings.reply_to || null,
 })
 
-/** False when nothing else has a chance either, so that a dead mail server is not asked a hundred times */
-async function sendOne(scope: Scope, row: OrderEmailRow, loaded: LoadedEmails, brand: ShopBrand): Promise<boolean> {
+/** `outage`: nothing else has a chance either, so a dead mail server is not asked a hundred times */
+type Outcome = "done" | "failed" | "outage"
+
+async function sendOne(scope: Scope, row: OrderEmailRow, loaded: LoadedEmails, brand: ShopBrand, mailbox: () => Promise<Mailbox>): Promise<Outcome> {
   const logger = scope.resolve("logger")
   let ending: Ending = { state: "sent" }
-  let goOn = true
+  let outcome: Outcome = "done"
   try {
     const ready = await prepare(scope, row, loaded, brand)
     if ("state" in ready) ending = ready
-    else await sendMessage(loaded.settings.smtp, loaded.password, ready)
+    else await sendMessage(await mailbox(), ready)
   } catch (e) {
     const failure = e instanceof SendFailure ? e : new SendFailure("later", "Máy chủ bị lỗi khi soạn mail.", reason(e))
     logger.warn(`Email ${row.kind} of order ${row.order_id}: ${failure.kind}: ${failure.detail}`)
     ending = endingOf(failure, row.attempts)
-    goOn = failure.kind !== "setup"
+    outcome = failure.outage ? "outage" : "failed"
   }
   await emailLog(scope).finish(row.id, ending)
-  return goOn
+  return outcome
 }
 
 /** Only with all of these can anything be sent */
@@ -89,9 +93,15 @@ async function drain(scope: Scope): Promise<void> {
   const loaded = await loadEmails(scope)
   if (!canSend(loaded)) return
   const brand = await loadBrand(scope)
+  // Looked up with the first email that is ready, so that trouble with the address shows on an email
+  let opened: Promise<Mailbox> | null = null
+  const mailbox = () => (opened ??= openMailbox(loaded.settings.smtp, loaded.password))
+  let failures = 0
   for (let i = 0; i < MOST_IN_ONE_RUN; i++) {
     const row = await log.claim()
-    if (!row || !(await sendOne(scope, row, loaded, brand))) return
+    const outcome = row ? await sendOne(scope, row, loaded, brand, mailbox) : "outage"
+    failures = outcome === "failed" ? failures + 1 : 0
+    if (outcome === "outage" || failures >= MOST_FAILURES) return
   }
 }
 

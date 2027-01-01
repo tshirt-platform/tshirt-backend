@@ -14,24 +14,38 @@ export const LOST_AFTER_MS = 10 * 60_000
 export const LOST_MESSAGE = "Máy chủ dừng giữa lúc gửi nên không rõ mail đã đi chưa."
 
 type Shared = Context<{ execute(sql: string, params?: unknown[]): Promise<unknown> }>
+/**
+ * An email waits for the earlier ones of its order that go to the same reader. One that an admin asked for does
+ * not. Both are the oldest first
+ */
 const CLAIM = `update order_email set state = 'sending', attempts = attempts + 1, claimed_at = now(), updated_at = now()
   where id = (
-    select id from order_email where state = 'pending' and next_try_at <= now() and deleted_at is null
-    order by next_try_at, id limit 1 for update skip locked
+    select id from order_email e where state = 'pending' and next_try_at <= now() and deleted_at is null
+      and (by_hand or not exists (
+        select 1 from order_email b where b.order_id = e.order_id and b.state in ('pending', 'sending') and b.deleted_at is null
+          and b.event_at < e.event_at and not b.by_hand and (b.kind = 'new_order') = (e.kind = 'new_order')
+      ))
+    order by event_at, id limit 1 for update skip locked
   ) returning *`
 
 class OrderEmailService extends MedusaService({ OrderEmail }) {
   /** Writes down that an email is due. Only the first call for an order and kind does anything */
   @InjectTransactionManager()
-  async note(orderId: string, kinds: string[], @MedusaContext() shared: Shared = {}): Promise<number> {
+  async note(orderId: string, events: { kind: string; at: Date }[], @MedusaContext() shared: Shared = {}): Promise<number> {
     let added = 0
-    for (const kind of kinds) {
+    for (const { kind, at } of events) {
       const rows = (await this.db(shared).execute(
-        `insert into order_email (id, key, order_id, kind, state, next_try_at) values (?, ?, ?, ?, 'pending', now())
+        `insert into order_email (id, key, order_id, kind, event_at, state, next_try_at) values (?, ?, ?, ?, ?, 'pending', now())
          on conflict (key) where deleted_at is null do nothing returning id`,
-        [`omail_${crypto.randomUUID().replaceAll("-", "")}`, `${orderId}:${kind}`, orderId, kind]
+        [`omail_${crypto.randomUUID().replaceAll("-", "")}`, `${orderId}:${kind}`, orderId, kind, at]
       )) as unknown[]
       added += rows.length
+    }
+    if (added > 0) {
+      // What still waits to be tried again goes first, so it is asked for now and does not hold up the news
+      await this.db(shared).execute(
+        "update order_email set next_try_at = now(), updated_at = now() where order_id = ? and state = 'pending' and next_try_at > now()", [orderId]
+      )
     }
     return added
   }
@@ -72,19 +86,22 @@ class OrderEmailService extends MedusaService({ OrderEmail }) {
   /** An admin wants it sent (again). False while it is already waiting or on its way, so a double click sends one */
   @InjectTransactionManager()
   async again(id: string, @MedusaContext() shared: Shared = {}): Promise<boolean> {
-    return (await this.requeue("id = ? and state in ('sent', 'failed', 'skipped')", [id], shared)) > 0
+    return (await this.requeue("id = ? and state in ('sent', 'failed', 'skipped')", [id], true, shared)) > 0
   }
 
-  /** After a wrong password has been put right. Leaves out those that may have arrived */
+  /**
+   * After a wrong password has been put right. Leaves out those that may have arrived. Nobody looked at each of
+   * them, so they are only sent when they are still true, like the first time
+   */
   @InjectTransactionManager()
   async againFailed(since: Date, @MedusaContext() shared: Shared = {}): Promise<number> {
-    return this.requeue("state = 'failed' and not uncertain and created_at >= ?", [since], shared)
+    return this.requeue("state = 'failed' and not uncertain and created_at >= ?", [since], false, shared)
   }
 
-  private async requeue(where: string, params: unknown[], shared: Shared): Promise<number> {
+  private async requeue(where: string, params: unknown[], byHand: boolean, shared: Shared): Promise<number> {
     const rows = (await this.db(shared).execute(
-      `update order_email set state = 'pending', attempts = 0, resends = resends + 1, next_try_at = now(), error = null,
-       uncertain = false, updated_at = now() where deleted_at is null and ${where} returning id`, params
+      `update order_email set state = 'pending', attempts = 0, resends = resends + 1, by_hand = ?, next_try_at = now(), error = null,
+       uncertain = false, updated_at = now() where deleted_at is null and ${where} returning id`, [byHand, ...params]
     )) as unknown[]
     return rows.length
   }
