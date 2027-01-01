@@ -78,14 +78,14 @@ describe("toTrackingView", () => {
   it("lists discounts and keeps the delivery fee as it was before one", () => {
     const view = toTrackingView({
       ...order, total: 478000, shipping_total: 0, original_shipping_total: 33000,
-      items: order.items.map((line, i) => (i === 0 ? { ...line, adjustments: [{ code: "GIAM-TU-5-AO", amount: 20000 }] } : line)),
+      items: (order.items ?? []).map((line, i) => (i === 0 ? { ...line, adjustments: [{ code: "GIAM-TU-5-AO", amount: 20000 }] } : line)),
       shipping_methods: [{ adjustments: [{ code: "FREESHIP", amount: 33000 }] }],
     }, jobs)
     expect(view).toMatchObject({
       shipping_total: 33000, adjustment: -53000,
       discounts: [{ code: "GIAM-TU-5-AO", tier_from: 5, amount: 20000 }, { code: "FREESHIP", tier_from: null, amount: 33000 }],
     })
-    const canceled = toTrackingView({ ...order, status: "canceled", items: [{ ...order.items[0], adjustments: [{ code: "X", amount: 20000 }] }] }, jobs)
+    const canceled = toTrackingView({ ...order, status: "canceled", items: [{ ...order.items![0], adjustments: [{ code: "X", amount: 20000 }] }] }, jobs)
     expect(canceled.total).toBe(canceled.subtotal + canceled.shipping_total - 20000)
   })
 

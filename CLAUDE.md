@@ -330,6 +330,33 @@ Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, 
 - `SEPAY_API_URL` points reconciliation at a stand-in for tests
 - `pnpm test:integration:modules` runs the ledger against a real Postgres (`DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`)
 
+## Discount Codes and Discounts by Quantity
+
+| Method | Route | Action |
+|---|---|---|
+| GET | `/store/quantity-discounts` | The rows that are on, for the hints in the store |
+| POST, DELETE | `/store/carts/:id/discount-code` | Put one code on a cart (replacing the one it had), or take it off. Limited to 20 tries in 10 minutes per network |
+| GET, POST | `/admin/quantity-discounts` | The page Cài đặt > Giảm theo số lượng |
+
+- `src/modules/shop-promotion` is Medusa's Promotion Module with our service in it: same tables and migrations. Carts, draft orders and order
+  edits all end up in its `computeActions`, so the rules below hold everywhere and no workflow hook is needed for them
+- Every row "from N: P%" is an automatic promotion `GIAM-TU-<N>-AO` whose rules look at `total_pieces`, counted there from the lines. Each
+  ends where the next begins, so only one applies. The promotions are the setting; edit them on our page only
+- The discount by quantity comes first and a code works on what is left. With `combine` off only the one that takes more off counts
+- Medusa leaves fractions of a dong: `whole-amounts.ts` rounds each code once over the cart and divides that over the lines
+- Medusa does not work promotions out again when a cart is completed. `discountRefusal` (`lib/discounts/cart.ts`) does, from the one
+  `validate` handler completeCartWorkflow can have (`workflows/hooks/check-payment-method.ts`)
+- `promo_codes` is refused on Medusa's own cart routes (`one-door.ts`): they tell which codes exist and have no limit on guessing
+- Texts of refusals are in `code-problem.ts`. A code that is off, not started or for certain customers reads like an unknown one
+- `discountsOf(order)` (`lib/discounts/order.ts`) lists the discounts of an order; load `DISCOUNT_FIELDS` for it
+- An order of 0 dong has no payment at all: nothing to transfer and nothing to collect
+
+Making a code, in the admin under Promotions > Create:
+- Percentage: "Percentage off order", method "Promotion code", status Active, value 10
+- Fixed amount: "Amount off order", the same, currency VND, value 50000. It is taken off once per order, not per piece
+- Certain products only: the "off product" types. Delivery: "Free shipping"; customers can enter it once a way of delivery is chosen
+- Last day and number of uses: in the Campaign step. The admin has no field for a minimum order amount
+
 ## Print Setup per Product
 
 Stored at `product.metadata.print_config` and edited in the "Cấu hình in" widget (`src/admin/widgets/product-print-config.tsx`): type, measurements, print method, quality and one frame per side.

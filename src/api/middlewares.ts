@@ -31,7 +31,7 @@ export default defineMiddlewares({
     { matcher: "/admin/transfers*", middlewares: [adminAuth] },
     { matcher: "/admin/ai-pictures*", middlewares: [adminAuth] },
     { matcher: "/admin/quantity-discounts*", middlewares: [adminAuth] },
-    { matcher: "/store/carts*", method: ["POST"], middlewares: [refusePromoCodes] },
+    { matcher: "/store/carts*", method: ["POST", "DELETE"], middlewares: [refusePromoCodes] },
     // Signed over its raw bytes, which the route reads itself
     { matcher: "/webhooks/sepay", method: ["POST"], bodyParser: false },
   ],
