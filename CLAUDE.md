@@ -439,6 +439,15 @@ Everything the store says and looks like, edited on the "Nội dung" pages (`src
   shop knows; the admin warns before such a page is published. Never write a promise on the shop's behalf there
 - Uploaded pictures are not cleaned up when nothing uses them any more
 
+## Refusals
+What a customer may meet is refused with a code the store has its own, editable text for (`src/lib/refusal.ts`).
+- In a route: `refuse(res, 400, { code: "order_not_found", message: "..." })`. Too many tries: `askedTooOften`
+- In a workflow or a hook: `throw refusedError({ code, message, values })`. It survives Medusa's workflow errors because it is a
+  `MedusaError` of type `not_allowed`; `values` are added to the answer by the error handler in `src/api/middlewares.ts`
+- Never rename a code: the store finds its text by it (`lib/refusals.ts` there). The message stays in Vietnamese for a store that does not know the code
+- `values` are only what the text needs (`deposit_changed` has `percent`, `shop_closed` has `notice`)
+- Group `selling` of the site settings holds the most of one item and the products on a page. The store keeps to them; the cart routes do not check
+
 ## AI Pictures
 
 A customer describes a picture in the editor, chooses one of a few and puts it on the shirt. Set up in Cài đặt > Tạo ảnh AI; off until then.
