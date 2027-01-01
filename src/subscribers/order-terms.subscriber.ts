@@ -5,7 +5,7 @@ import { termsOfOrder, TERMS_FIELDS, type TermsOrder } from "../lib/discounts/lo
 export default async function orderTerms({ event, container }: SubscriberArgs<{ id: string }>) {
   const { data } = await container.resolve("query").graph({ entity: "order", fields: TERMS_FIELDS, filters: { id: event.data.id } })
   const order = data[0] as unknown as TermsOrder | undefined
-  if (order) await termsOfOrder(container, order)
+  if (order) await termsOfOrder(container, order, new Date())
 }
 
 export const config: SubscriberConfig = {

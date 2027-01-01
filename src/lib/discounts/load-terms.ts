@@ -36,8 +36,7 @@ const gone = (code: string): Refused => ({
   message: `Không tính lại được giảm giá của đơn: mã ${code} không còn trong hệ thống. Hãy huỷ thay đổi này, hoặc huỷ đơn và đặt lại.`,
 })
 
-async function build(scope: Scope, order: TermsOrder): Promise<Terms | { refused: Refused }> {
-  const at = new Date(order.created_at)
+async function build(scope: Scope, order: TermsOrder, at: Date): Promise<Terms | { refused: Refused }> {
   const held = [...(order.items ?? []), ...(order.shipping_methods ?? [])].flatMap((l) => l?.adjustments ?? [])
   const codes = new Set([...held, ...(order.promotions ?? [])].flatMap((a) => a?.code ?? []))
   const linked = new Set([...held.map((a) => a?.promotion_id), ...(order.promotions ?? []).map((p) => p?.id)].flatMap((id) => id ?? []))
@@ -58,11 +57,14 @@ async function build(scope: Scope, order: TermsOrder): Promise<Terms | { refused
   }
 }
 
-/** Notes the discounts of an order the first time it is asked for, which is right after it was placed */
-export async function termsOfOrder(scope: Scope, order: TermsOrder): Promise<Terms | { refused: Refused }> {
+/**
+ * Notes the discounts of an order the first time it is asked for, which is right after it was placed. `placed` is that
+ * moment: a draft was made earlier. Asked for later, the day the order was made is all there is to go by.
+ */
+export async function termsOfOrder(scope: Scope, order: TermsOrder, placed = new Date(order.created_at)): Promise<Terms | { refused: Refused }> {
   const service = scope.resolve(ORDER_TERMS_MODULE) as OrderTermsService
   const known = await service.find(order.id)
   if (known) return known
-  const terms = await build(scope, order)
+  const terms = await build(scope, order, placed)
   return "refused" in terms ? terms : service.keep(order.id, terms)
 }

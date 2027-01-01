@@ -167,6 +167,16 @@ medusaIntegrationTestRunner({
         expect((await fetchOrder(id)).total).toBe(1_045_870)
       })
 
+      it("notes the tiers of the day a draft was placed, not of the day it was made", async () => {
+        const id = await place(6)
+        const db = container.resolve("__pg_connection__")
+        await db.raw(`update "order" set status = 'draft', is_draft_order = true where id = ?`, [id])
+        await db.raw("delete from order_terms")
+        await service().saveQuantityTiers({ ...TIERS, tiers: [{ from: 5, percent: 7 }, { from: 8, percent: 12 }] })
+        await post(`/admin/draft-orders/${id}/convert-to-order`)
+        expect(await edit(id, 8)).toBe(8 * PRICE * 0.88 + DELIVERY)
+      })
+
       describe("pieces that come back", () => {
         async function delivered(quantity: number, codes: string[] = []) {
           const id = await place(quantity, codes)
@@ -190,6 +200,21 @@ medusaIntegrationTestRunner({
           await post(`/admin/returns/${made.id}/request`)
           await receive(made.id, line, 2)
           expect((await fetchOrder(id)).total).toBe(8 * PRICE * 0.9 + DELIVERY)
+        })
+
+        it.each(["exchanges", "claims"])("can be left alone again when their price cannot be worked out (%s)", async (kind) => {
+          await code("SALE10", "percentage", 10)
+          const { id, line } = await delivered(3, ["SALE10"])
+          const answer = await post(`/admin/${kind}`, { order_id: id, ...(kind === "claims" ? { type: "replace" } : {}) })
+          const own = (answer.exchange ?? answer.claim).id
+          await post(`/admin/${kind}/${own}/inbound/items`, { location_id: shop.location, items: [{ id: line, quantity: 1 }] })
+          const db = container.resolve("__pg_connection__")
+          await db.raw("delete from order_terms")
+          await db.raw("update promotion set code = 'OTHER' where code = 'SALE10'")
+          const step = await refusal(`/admin/${kind}/${own}/outbound/items`, { items: [{ variant_id: shop.variant, quantity: 1 }] })
+          expect(step.status).toBe(400)
+          expect((await api.delete(`/admin/${kind}/${own}/request`, headers)).status).toBe(200)
+          expect((await post("/admin/order-edits", { order_id: id })).order_change.status).toBe("pending")
         })
 
         it.each(["exchanges", "claims"])("cost nothing more when they are swapped for the same (%s)", async (kind) => {

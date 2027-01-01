@@ -45,15 +45,15 @@ export const pricedChange = (kind: Kind) => async (req: MedusaRequest, res: Medu
   try {
     const orderId = await orderOf(req.scope, kind, id)
     if (!orderId) return next()
-    if (step === "confirm" || step === "request") await repriceOrThrow(req.scope, orderId)
+    // What is called off is called off, also when it cannot be priced: DELETE .../:id, DELETE .../:id/request, POST .../:id/cancel
+    const calledOff = step === "cancel" || (req.method === "DELETE" && (!step || step === "request"))
+    if (!calledOff && (step === "confirm" || step === "request")) await repriceOrThrow(req.scope, orderId)
     else {
       const json = res.json.bind(res)
       res.json = (body: unknown) => {
         // A refusal goes out by itself
         res.json = json
         if (res.statusCode >= 400) return json(body)
-        // What was called off is called off, whatever else is open on the order
-        const calledOff = step === "cancel" || (req.method === "DELETE" && !step)
         withDiscounts(req.scope, body, orderId).then(json, (error) => (calledOff ? json(body) : next(error)))
         return res
       }
