@@ -31,7 +31,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export type Place = [number, number, number, number, number, number]
 export type DrawnPicture = { bytes: Uint8Array; place: Place }
 /** Become warnings on the work order */
-export type SharpenProblem = "not_sharpened" | "lettering_unsure" | "scene_unreadable"
+export type SharpenProblem = "not_sharpened" | "outline_soft" | "lettering_unsure" | "scene_unreadable"
 /** Draws one small AI picture in an artwork again at print size, or throws when the time is up */
 export type Sharpen = (artwork: Uint8Array, picture: DrawnPicture, msLeft: number) => Promise<{ artwork: Uint8Array; problem: SharpenProblem | null }>
 
@@ -90,6 +90,11 @@ export function sharpenSeconds(raw: string | undefined = process.env.SHARPEN_SEC
   return raw && seconds >= 5 && seconds <= 600 ? seconds : 40
 }
 
+/** What the renderer says in X-Sharpen. Anything else counts as not done */
+const PROBLEM: Record<string, SharpenProblem | null> = { sharp: null, part: "outline_soft", doubt: "lettering_unsure" }
+export const problemOf = (how: string | null): SharpenProblem | null =>
+  how !== null && Object.prototype.hasOwnProperty.call(PROBLEM, how) ? PROBLEM[how] : "not_sharpened"
+
 /** The renderer finishes and keeps what it has begun, so the next download of the package goes on from there */
 export const requestSharpen: Sharpen = async (artwork, { bytes, place }, msLeft) => {
   const form = new FormData()
@@ -101,8 +106,7 @@ export const requestSharpen: Sharpen = async (artwork, { bytes, place }, msLeft)
   })
   if (!res.ok) throw new Error(`The render service answered ${res.status}: ${(await res.text()).slice(0, 300)}`)
   if (Number(res.headers.get("content-length") ?? 0) > MAX_PNG_BYTES) throw new Error("The sharpened artwork is too large")
-  const how = res.headers.get("x-sharpen")
-  return { artwork: new Uint8Array(await res.arrayBuffer()), problem: how === "sharp" ? null : how === "doubt" ? "lettering_unsure" : "not_sharpened" }
+  return { artwork: new Uint8Array(await res.arrayBuffer()), problem: problemOf(res.headers.get("x-sharpen")) }
 }
 
 /**
