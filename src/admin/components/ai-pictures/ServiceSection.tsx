@@ -41,7 +41,7 @@ export function ServiceSection({ services, draft, keyText, onChange, onService, 
             </Select.Content>
           </Select>
         </Field>
-        <Field id="ai-quality" label="Cỡ ảnh" hint="Ảnh lớn in nét ở khổ rộng hơn và tốn tiền hơn.">
+        <Field id="ai-quality" label="Chất lượng" hint="Khách chỉ nhận ảnh nhỏ. Ảnh được đặt in sẽ tự làm nét khi bạn tải gói in.">
           <Select value={draft.quality} onValueChange={(quality) => onChange({ quality })}>
             <Select.Trigger id="ai-quality"><Select.Value /></Select.Trigger>
             <Select.Content>

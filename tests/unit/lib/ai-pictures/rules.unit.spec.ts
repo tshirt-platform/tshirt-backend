@@ -1,7 +1,7 @@
 import { pictureProblem } from "../../../../src/lib/ai-pictures/files"
 import { brandIn, printPrompt, requestSchema } from "../../../../src/lib/ai-pictures/prompt"
 import { providers } from "../../../../src/lib/ai-pictures/providers"
-import { dayStart, monthStart, readSettings, readyOf } from "../../../../src/lib/ai-pictures/settings"
+import { dayStart, monthStart, networkDaily, readSettings, readyOf } from "../../../../src/lib/ai-pictures/settings"
 import { flowerPng } from "../../../../src/lib/ai-pictures/stand-in-png"
 import { viewJob } from "../../../../src/lib/ai-pictures/view"
 import type { Job } from "../../../../src/modules/ai-picture/service"
@@ -45,7 +45,12 @@ describe("what a service sends back", () => {
 
 describe("settings", () => {
   const saved = { enabled: true, provider: "stand-in", quality: "small", per_request: 9, shop_daily: -1 }
-  it("fall back to safe numbers", () => expect(readSettings(saved)).toMatchObject({ per_request: 4, shop_daily: 100, customer_daily: 5 }))
+  it("fall back to safe numbers", () => expect(readSettings(saved)).toMatchObject({ per_request: 4, shop_daily: 100, customer_daily: 3, bot_site_key: "" }))
+  it("keep one network from using up the shop's day, without going below one customer", () => {
+    const settings = { ...readSettings({}), per_request: 2, customer_daily: 3 }
+    expect(networkDaily({ ...settings, shop_daily: 100 })).toBe(30)
+    expect(networkDaily({ ...settings, shop_daily: 10 })).toBe(6)
+  })
   it("offer the tool only when on, known and with a key of that service", () => {
     const settings = readSettings(saved)
     expect(readyOf(settings, { "stand-in_key": "0123456789" })).toMatchObject({ quality: { id: "small" } })
@@ -54,7 +59,7 @@ describe("settings", () => {
     expect(readyOf({ ...settings, provider: "gone" }, { gone_key: "0123456789" })).toBeNull()
   })
   it("never offers the stand-in to real customers", () => {
-    expect(providers({ NODE_ENV: "production" }).map((p) => p.id)).not.toContain("stand-in")
+    expect(providers({ NODE_ENV: "production" }).map((p) => p.id)).toEqual(["openai"])
   })
   it("counts days and months in Vietnam", () => {
     expect(dayStart(new Date("2026-12-31T17:30:00Z")).toISOString()).toBe("2026-12-31T17:00:00.000Z")

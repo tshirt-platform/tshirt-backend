@@ -6,6 +6,8 @@ jest.mock("../../../../src/lib/ai-pictures/deps", () => ({
 }))
 const drawPictures = jest.fn()
 jest.mock("../../../../src/lib/ai-pictures/draw", () => ({ drawPictures: (...a: unknown[]) => drawPictures(...a) }))
+const isPerson = jest.fn()
+jest.mock("../../../../src/lib/ai-pictures/bot-check", () => ({ BOT_SECRET: "turnstile_secret", isPerson: (...a: unknown[]) => isPerson(...a) }))
 const readPicture = jest.fn()
 jest.mock("../../../../src/lib/ai-pictures/files", () => ({ readPicture: (k: string) => readPicture(k) }))
 
@@ -14,7 +16,8 @@ import { GET as GET_PICTURE } from "../../../../src/api/store/ai-pictures/[id]/[
 
 const UUID = "3f0c5f0e-8a53-4f0f-9a35-0f5c1a6b7d21"
 const body = { request_key: UUID, visitor: UUID, prompt: "mèo phi hành gia", cloth: "light" }
-const settings = { enabled: true, per_request: 2, shop_daily: 100, customer_daily: 5 }
+const settings = { enabled: true, per_request: 2, shop_daily: 100, customer_daily: 3, bot_site_key: "" }
+const guarded = { settings: { ...settings, bot_site_key: "0xSITE" }, secrets: { turnstile_secret: "0xSECRET" } }
 const ready = { provider: { id: "stand-in" }, quality: { id: "large" }, key: "sk-very-secret" }
 const job = { id: "aipic_1", status: "running", files: null, failure: null, created_at: new Date() }
 
@@ -27,7 +30,7 @@ const post = async (b: unknown) => {
 
 beforeEach(() => {
   jest.resetAllMocks()
-  loadSettings.mockResolvedValue({ settings, ready })
+  loadSettings.mockResolvedValue({ settings, secrets: {}, ready })
   claim.mockResolvedValue({ job, fresh: true })
   drawPictures.mockResolvedValue(undefined)
 })
@@ -36,7 +39,11 @@ describe("/store/ai-pictures", () => {
   it("tells whether the tool is there, and nothing about the service", async () => {
     const res = makeRes()
     await GET({} as never, res as never)
-    expect(res.json).toHaveBeenCalledWith({ offered: true, per_request: 2 })
+    expect(res.json).toHaveBeenCalledWith({ offered: true, per_request: 2, bot_check: null })
+    loadSettings.mockResolvedValue({ ...guarded, ready })
+    await GET({} as never, res as never)
+    expect(res.json).toHaveBeenLastCalledWith({ offered: true, per_request: 2, bot_check: "0xSITE" })
+    expect(JSON.stringify(res.json.mock.calls)).not.toContain("SECRET")
   })
 
   it("starts drawing and answers before it is done", async () => {
@@ -64,8 +71,24 @@ describe("/store/ai-pictures", () => {
     expect(claim).not.toHaveBeenCalled()
   })
 
+  it("lets only people draw when the bot check is on", async () => {
+    loadSettings.mockResolvedValue({ ...guarded, ready })
+    isPerson.mockResolvedValue(false)
+    expect((await post(body)).status).toHaveBeenCalledWith(403)
+    expect(claim).not.toHaveBeenCalled()
+    isPerson.mockResolvedValue(true)
+    expect((await post({ ...body, bot_token: "tok" })).status).toHaveBeenCalledWith(202)
+    expect(isPerson).toHaveBeenLastCalledWith("0xSECRET", "tok", expect.any(Function))
+  })
+
+  it("takes size, quality and number from the shop only", async () => {
+    await post({ ...body, size: "3000x3000", quality: "high", count: 9, n: 9 })
+    expect(claim.mock.calls[0][0]).toMatchObject({ quality: "large", count: 2 })
+    expect(drawPictures.mock.calls[0][0]).toBeDefined()
+  })
+
   it("is closed while it is not set up", async () => {
-    loadSettings.mockResolvedValue({ settings, ready: null })
+    loadSettings.mockResolvedValue({ settings, secrets: {}, ready: null })
     expect((await post(body)).status).toHaveBeenCalledWith(503)
     expect(claim).not.toHaveBeenCalled()
   })

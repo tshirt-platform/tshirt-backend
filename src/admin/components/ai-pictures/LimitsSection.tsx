@@ -22,7 +22,7 @@ export function LimitsSection({ view, draft, onChange }: Props) {
     <Container className="divide-y p-0">
       <div className="px-4 py-4 md:px-6">
         <Heading level="h2">Giới hạn và chi phí</Heading>
-        <Text size="small" className="text-ui-fg-subtle">Số ảnh cả cửa hàng là mức chặn tiền. Hai số còn lại để khách dùng đều nhau.</Text>
+        <Text size="small" className="text-ui-fg-subtle">Số ảnh cả cửa hàng là mức chặn tiền. Một mạng (cùng wifi, cùng trạm 4G) dùng nhiều nhất {view.network_daily} ảnh một ngày.</Text>
       </div>
       <div className="grid gap-4 px-4 py-4 md:grid-cols-3 md:px-6">
         {fields.map(({ key, label, hint, digits }) => (

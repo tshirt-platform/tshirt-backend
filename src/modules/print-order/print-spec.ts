@@ -23,6 +23,7 @@ export type JobForSpec = PlanJob & {
   color_name?: string | null
   supplier_color_code?: string | null
   design_png_url: string
+  design_json_url: string
   preview_url?: string | null
   notes?: string | null
 }
@@ -87,12 +88,14 @@ export type SpecInput = {
   report: PrintFilesReport | null
   /** It could not because of the artwork itself, so trying again does not help */
   refused?: boolean
+  /** An AI picture is still as small as the customer got it */
+  soft?: boolean
   hold?: Hold | null
   files: SpecPrint["files"]
   hasProof: boolean
 }
 
-function collectWarnings({ job, plan, report, refused, hold, hasProof }: SpecInput): SpecWarning[] {
+function collectWarnings({ job, plan, report, refused, soft, hold, hasProof }: SpecInput): SpecWarning[] {
   const found = new Map<WarningCode, number | null>()
   const add = (code: WarningCode, when: boolean, value: number | null = null) => {
     if (when && !found.has(code)) found.set(code, value)
@@ -106,6 +109,7 @@ function collectWarnings({ job, plan, report, refused, hold, hasProof }: SpecInp
   for (const w of report?.warnings ?? []) add(w.code, !empty, w.value)
   add("no_placement", plan.placement === null)
   add(refused ? "artwork_refused" : "not_processed", report === null && plan.placement !== null)
+  add("not_sharpened", soft === true)
   // Asked for here too, since the render service may not have looked at the file
   add("dark_garment", PRINT_METHODS[plan.method].lightClothOnly && plan.garmentHex !== null && isDark(plan.garmentHex))
   add("no_collar", Boolean(report?.ink_mm) && plan.collarDropMm === null)

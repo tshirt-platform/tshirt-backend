@@ -4,10 +4,12 @@ import { readPrintFiles } from "../../../../src/modules/print-order/render-files
 import { job, renderZip, report } from "./fixtures"
 
 const context = { orderNo: "1001", title: "T-shirt Basic", config: null }
-const fetchFile = jest.fn(async (url: string) => strToU8(`bytes of ${url}`))
+const plain = JSON.stringify({ objects: [{ type: "lettering" }] })
+const fetchFile = jest.fn(async (url: string) => strToU8(url.endsWith(".json") ? plain : `bytes of ${url}`))
+const sharpen = jest.fn(async () => strToU8("SHARP"))
 const renderFiles = jest.fn(async () => readPrintFiles(renderZip()))
 const build = (over: Partial<Parameters<typeof buildPrintPackage>[0]> = {}) =>
-  buildPrintPackage({ context, itemNo: 1, job, fetchFile, renderFiles, ...over })
+  buildPrintPackage({ context, itemNo: 1, job, fetchFile, renderFiles, sharpen, ...over })
 
 beforeEach(() => jest.clearAllMocks())
 
@@ -40,6 +42,27 @@ describe("buildPrintPackage", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("fetch failed"))
   })
 
+  const scene = JSON.stringify({
+    objects: [{ type: "Image", drawn: true, src: "embedded:0", left: 400, top: 300, width: 1024, height: 1024 }],
+    images: { 0: "data:image/png;base64,AAAA" },
+  })
+  const withPicture = async (url: string) => strToU8(url.endsWith(".json") ? scene : "SOFT")
+
+  it("makes the print files from the sharpened AI pictures", async () => {
+    const pkg = await build({ fetchFile: withPicture })
+    expect(sharpen).toHaveBeenCalledWith(strToU8("SOFT"), [expect.objectContaining({ bytes: new Uint8Array(3) })])
+    expect(renderFiles).toHaveBeenCalledWith(strToU8("SHARP"), expect.anything())
+    expect(pkg.warningCount).toBe(0)
+  })
+
+  it("goes out with a warning when they could not be sharpened", async () => {
+    const warn = jest.fn()
+    const pkg = await build({ fetchFile: withPicture, sharpen: async () => { throw new Error("busy") }, logger: { warn } })
+    expect(renderFiles).toHaveBeenCalledWith(strToU8("SOFT"), expect.anything())
+    expect(JSON.parse(strFromU8(unzipSync(pkg.bytes)["spec.json"])).warnings).toEqual([expect.objectContaining({ code: "not_sharpened" })])
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("busy"))
+  })
+
   it("does not call the renderer without a recorded size", async () => {
     const pkg = await build({ job: { ...job, placement: null } })
     expect(renderFiles).not.toHaveBeenCalled()
@@ -58,7 +81,7 @@ describe("buildPrintPackage", () => {
   it("survives a missing proof but not a missing artwork", async () => {
     const without = (part: string) => async (url: string) => {
       if (url.endsWith(part)) throw new Error("gone")
-      return strToU8("x")
+      return strToU8(url.endsWith(".json") ? plain : "x")
     }
     const pkg = await build({ fetchFile: without(".jpg") })
     expect(Object.keys(unzipSync(pkg.bytes))).not.toContain("proof-front.jpg")

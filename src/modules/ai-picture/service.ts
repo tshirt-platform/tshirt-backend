@@ -26,6 +26,8 @@ export interface Limits {
   shopDaily: number
   /** Requests a day for one customer */
   customerDaily: number
+  /** Pictures a day from one network address */
+  addressDaily: number
   /** Requests an hour from one network address */
   addressHourly: number
   /** Requests being drawn at the same time, for the whole shop */
@@ -39,13 +41,14 @@ export interface Usage {
   pictures: number
 }
 
-export type Refusal = "still_running" | "busy" | "shop_limit" | "customer_limit" | "address_limit"
+export type Refusal = "still_running" | "busy" | "shop_limit" | "customer_limit" | "network_limit" | "address_limit"
 export type Claimed = { job: Job; fresh: boolean } | { refusal: Refusal }
 
 const COUNTS = `select
   coalesce(sum(charged) filter (where created_at >= ?), 0) as shop,
   count(*) filter (where visitor = ? and charged > 0 and created_at >= ?) as customer,
   count(*) filter (where address = ? and created_at >= ?) as address,
+  coalesce(sum(charged) filter (where address = ? and created_at >= ?), 0) as network,
   count(*) filter (where status = 'running' and created_at >= ?) as running,
   count(*) filter (where status = 'running' and visitor = ? and created_at >= ?) as own
   from ai_picture_job where created_at >= ? and deleted_at is null`
@@ -63,11 +66,12 @@ class AiPictureService extends MedusaService({ AiPictureJob }) {
     const [hourAgo, lost, day] = [new Date(now - HOUR_MS), new Date(now - LOST_AFTER_MS), limits.dayStart]
     const since = new Date(Math.min(hourAgo.getTime(), day.getTime()))
     const [row] = (await db.execute(COUNTS, [
-      day, claim.visitor, day, claim.address, hourAgo, lost, claim.visitor, lost, since,
-    ])) as Record<"shop" | "customer" | "address" | "running" | "own", string>[]
+      day, claim.visitor, day, claim.address, hourAgo, claim.address, day, lost, claim.visitor, lost, since,
+    ])) as Record<"shop" | "customer" | "address" | "network" | "running" | "own", string>[]
     if (Number(row.own) > 0) return { refusal: "still_running" }
     if (Number(row.customer) >= limits.customerDaily) return { refusal: "customer_limit" }
     if (Number(row.address) >= limits.addressHourly) return { refusal: "address_limit" }
+    if (Number(row.network) + claim.count > limits.addressDaily) return { refusal: "network_limit" }
     if (Number(row.shop) + claim.count > limits.shopDaily) return { refusal: "shop_limit" }
     if (Number(row.running) >= limits.atOnce) return { refusal: "busy" }
 

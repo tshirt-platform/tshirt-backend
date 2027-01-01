@@ -8,7 +8,7 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 function startFrom({ settings, providers }: AiPictureSettingsView): AiPictureSettings {
   const service = providers.find((p) => p.id === settings.provider) ?? providers[0]
   if (!service) return settings
-  const quality = service.qualities.find((q) => q.id === settings.quality) ?? service.qualities[service.qualities.length - 1]
+  const quality = service.qualities.find((q) => q.id === settings.quality) ?? service.qualities[0]
   return { ...settings, provider: service.id, quality: quality.id }
 }
 
@@ -17,6 +17,7 @@ export function useAiPictureSettings() {
   const [view, setView] = useState<AiPictureSettingsView | null>(null)
   const [draft, setDraft] = useState<AiPictureSettings | null>(null)
   const [key, setKey] = useState("")
+  const [botSecret, setBotSecret] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -24,6 +25,7 @@ export function useAiPictureSettings() {
     setView(v)
     setDraft(startFrom(v))
     setKey("")
+    setBotSecret("")
     setError(null)
   }
 
@@ -41,14 +43,14 @@ export function useAiPictureSettings() {
     if (!service) return
     // A key typed for one company must never be saved for, or sent to, another
     setKey("")
-    change({ provider: id, quality: service.qualities[service.qualities.length - 1].id })
+    change({ provider: id, quality: service.qualities[0].id })
   }
 
   async function save() {
     if (!draft) return
     setSaving(true)
     try {
-      show(await saveSettings(draft, key))
+      show(await saveSettings(draft, key, botSecret))
       toast.success("Đã lưu cài đặt tạo ảnh AI")
     } catch (e) {
       toast.error(messageOf(e, "Không lưu được cài đặt"))
@@ -57,6 +59,6 @@ export function useAiPictureSettings() {
     }
   }
 
-  const changed = view !== null && draft !== null && (JSON.stringify(startFrom(view)) !== JSON.stringify(draft) || key !== "")
-  return { view, draft, key, error, saving, changed, load, change, changeService, setKey, save }
+  const changed = view !== null && draft !== null && (JSON.stringify(startFrom(view)) !== JSON.stringify(draft) || key !== "" || botSecret !== "")
+  return { view, draft, key, botSecret, error, saving, changed, load, change, changeService, setKey, setBotSecret, save }
 }

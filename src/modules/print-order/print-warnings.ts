@@ -6,6 +6,7 @@ type OwnCode =
   | "unpaid"
   | "not_processed"
   | "artwork_refused"
+  | "not_sharpened"
   | "no_placement"
   | "no_collar"
   | "no_size"
@@ -84,6 +85,11 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
       return text(
         "File thiết kế bị hỏng, quá lớn, quá nhỏ hoặc có quá nhiều chi tiết li ti nên không tách được file in. Gói này chỉ có file gốc của khách và chưa đo được cỡ hình.",
         "Cửa hàng thử tải gói theo kiểu In DTF. Vẫn không được thì mở file gốc kiểm tra và hỏi lại khách."
+      )
+    case "not_sharpened":
+      return text(
+        "Chưa làm nét được ảnh AI trong hình, nên in khổ lớn sẽ hơi mờ.",
+        "Cửa hàng chờ ít phút rồi tải lại gói này. Vẫn còn báo thì in thử 1 cái và so với ảnh mẫu."
       )
     case "no_placement":
       return text("Đơn này không lưu kích thước và vị trí in.", "Hỏi cửa hàng hình rộng bao nhiêu cm và đặt ở đâu.")

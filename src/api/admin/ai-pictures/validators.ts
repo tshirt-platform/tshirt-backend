@@ -21,6 +21,9 @@ export const settingsSchema = z.object({
   shop_daily: count("Số ảnh mỗi ngày", 10_000),
   customer_daily: count("Số lần mỗi khách", 100),
   key: key.nullable().optional(),
+  bot_site_key: z.string().trim().max(100, "Site key quá dài.").regex(/^[\w-]*$/, "Site key không hợp lệ.").default(""),
+  /** Like `key`: a new one, null to remove it, left out to keep it */
+  bot_secret: key.nullable().optional(),
 }).superRefine((v, ctx) => {
   if (!providerOf(v.provider)?.qualities.some((q) => q.id === v.quality)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quality"], message: "Hãy chọn cỡ ảnh trong danh sách." })

@@ -2,6 +2,7 @@ import { strToU8, zipSync } from "fflate"
 import type { PrintMethod } from "@tshirt-platform/shared"
 import type { Hold } from "../../lib/print-board/move"
 import { fileToken, printName, proofFileName } from "./file-names"
+import { sharpenDrawn, type Sharpen } from "./drawn-pictures"
 import { planPrint, type OrderContext, type PrintPlan } from "./print-plan"
 import { buildPrintSpec, type JobForSpec, type SpecPrint } from "./print-spec"
 import { ArtworkRefusedError, type RenderedFiles, type RenderFiles } from "./render-files"
@@ -28,6 +29,7 @@ type PackageInput = {
   hold?: Hold | null
   fetchFile: (url: string) => Promise<Uint8Array>
   renderFiles: RenderFiles
+  sharpen: Sharpen
   logger?: Logger
 }
 
@@ -76,7 +78,10 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
   const name = printName(context.orderNo, itemNo, job)
 
   // The artwork is the deliverable, so failing to get it fails the package
-  const [artwork, proof] = await Promise.all([input.fetchFile(job.design_png_url), fetchProof(input)])
+  const [uploaded, proof] = await Promise.all([input.fetchFile(job.design_png_url), fetchProof(input)])
+  const { artwork, soft } = await sharpenDrawn(
+    uploaded, () => input.fetchFile(job.design_json_url), input.sharpen, (why) => input.logger?.warn(`Job ${job.id}: ${why}`)
+  )
   const { rendered, refused } = await render(input, plan, artwork, name)
 
   const original = `${name}-original.png`
@@ -92,6 +97,7 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
     plan,
     report: rendered?.report ?? null,
     refused,
+    soft,
     hold: input.hold,
     files: listed,
     hasProof: proof !== null,
