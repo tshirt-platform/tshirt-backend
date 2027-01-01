@@ -1,7 +1,7 @@
 import type { Job } from "../../modules/ai-picture/service"
 import { getDesignStorage } from "../design-storage"
 import { pictureJobs, type Scope } from "./deps"
-import { newPictureKey, pictureProblem, storePicture } from "./files"
+import { newPictureKey, pictureProblem, removePicture, storePicture } from "./files"
 import { PictureError, type Failure } from "./provider"
 import type { Ready } from "./settings"
 
@@ -62,7 +62,15 @@ async function keep(pictures: Buffer[], { warn, note }: Tools): Promise<{ files:
       return []
     }
   }))
-  return { files: stored.flat(), failure: "storage" }
+  const files = stored.flat()
+  // An upload can arrive and still report an error. With no picture at all the row keeps the names for the
+  // clean-up; otherwise it only keeps the good ones. Not waited for: the customer is
+  if (files.length > 0) {
+    for (const key of keys.filter((k) => !files.includes(k))) {
+      removePicture(key).catch((e: unknown) => warn(`${key} may have been left behind: ${messageOf(e)}`))
+    }
+  }
+  return { files, failure: "storage" }
 }
 
 async function run(job: Job, { provider, quality, key }: Ready, { prompt, count }: Drawing, tools: Tools) {

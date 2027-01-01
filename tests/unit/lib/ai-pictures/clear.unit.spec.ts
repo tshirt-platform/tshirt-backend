@@ -1,8 +1,9 @@
 const inUse = { address: "https://new", remove: jest.fn() }
 const dead = { address: "https://old", remove: jest.fn() }
 const disk = { address: "http://disk", remove: jest.fn() }
+const plan = { locked: false }
 jest.mock("../../../../src/lib/design-storage/current", () => ({
-  getDesignStorage: async () => ({ stores: [inUse, dead, disk] }), readDesignFile: jest.fn(),
+  getDesignStorage: async () => ({ stores: [inUse, dead, disk], plan }), readDesignFile: jest.fn(),
 }))
 
 import { clearOldPictures } from "../../../../src/lib/ai-pictures/clear"
@@ -21,6 +22,7 @@ const forgotten = () => forget.mock.calls.flatMap(([ids]) => ids as string[])
 
 beforeEach(() => {
   jest.resetAllMocks()
+  plan.locked = false
   for (const s of [inUse, dead, disk]) s.remove.mockResolvedValue(undefined)
 })
 
@@ -40,6 +42,15 @@ describe("clearOldPictures", () => {
     inUse.remove.mockRejectedValueOnce(new Error("busy"))
     expect(await clearOldPictures(scope, warn)).toBe(1)
     expect(forgotten()).toEqual(["job-0002"])
+  })
+
+  it("keeps everything while the keys of the chosen bucket cannot be read", async () => {
+    rows = [row(1), row(2, null)]
+    plan.locked = true
+    expect(await clearOldPictures(scope, warn)).toBe(1)
+    expect(forgotten()).toEqual(["job-0002"])
+    expect(inUse.remove).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 
   it("gets past a full page of failures", async () => {

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { getDesignStorage, readDesignFile } from "../design-storage"
+import { getDesignStorage, readDesignFile, StorageNotConfiguredError } from "../design-storage"
 import { readImage } from "../design-templates/image"
 
 const KEY = /^ai-pictures\/[0-9a-f-]{36}\.png$/
@@ -31,11 +31,13 @@ const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * From every place this server has keys for, since the bucket may have changed. Throws when the one in use
- * fails. A former one may be closed for good, so that only comes back as a warning
+ * fails or its keys cannot be read. A former one may be closed for good, so that only comes back as a warning
  */
 export async function removePicture(key: string): Promise<string[]> {
   if (!KEY.test(key)) return []
-  const { stores } = await getDesignStorage()
+  const { stores, plan } = await getDesignStorage()
+  // The bucket chosen in the admin is then not among the stores, and the picture is most likely in it
+  if (plan.locked) throw new StorageNotConfiguredError(true)
   const results = await Promise.allSettled(stores.map(async (store) => store.remove(key)))
   const failed = results.flatMap((r, i) => (r.status === "rejected" ? [{ i, error: r.reason as unknown }] : []))
   if (failed[0]?.i === 0) throw failed[0].error
