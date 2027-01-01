@@ -26,3 +26,5 @@ build
 .medusa/
 /backups/
 /static/private/
+/static/designs/
+/static/ai-pictures/
