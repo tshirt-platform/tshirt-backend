@@ -1,6 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
-import { addToCartWorkflow, updateLineItemInCartWorkflow } from "@medusajs/medusa/core-flows"
+import { addToCartWorkflow, createCartWorkflow, updateLineItemInCartWorkflow } from "@medusajs/medusa/core-flows"
 import { refusedError, type Refused } from "../../lib/refusal"
 import { loadGroup } from "../../lib/site/load"
 import { afterAdding, quantityRefusal } from "../../lib/site/quantity"
@@ -10,6 +10,10 @@ const most = async (container: MedusaContainer) => (await loadGroup(container, "
 const stopAt = (refusal: Refused | null) => {
   if (refusal) throw refusedError(refusal)
 }
+
+createCartWorkflow.hooks.validate(async ({ input }, { container }) => {
+  stopAt(quantityRefusal(afterAdding([], input.items ?? []), await most(container)))
+})
 
 // Both run while the cart is locked. A cart that got too large before the shop lowered the limit is met by check-cart.ts
 addToCartWorkflow.hooks.validate(async ({ input, cart }, { container }) => {

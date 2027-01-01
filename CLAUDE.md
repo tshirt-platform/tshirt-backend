@@ -370,7 +370,8 @@ Changing an order (`lib/discounts/reprice.ts`, called around the admin routes by
 - In an edit the tier follows the number of pieces, up and down. Claims and exchanges never lower it, and a code for delivery does not pay
   for their shipping. A plain return changes no price: pieces are given back at what was paid. With a fixed amount that does not divide
   evenly the total then has a fraction, which the ledger and the print board round
-- Draft orders are not placed yet and use today's discounts
+- Draft orders are not placed yet: Medusa prices their edits with today's discounts and `repriceChange` leaves them alone
+- An order from before the first row by quantity gets none when it is changed
 - Cancelling an exchange or claim after it was requested leaves a fixed amount divided as it was for the exchange
 
 Making a code, in the admin under Promotions > Create:

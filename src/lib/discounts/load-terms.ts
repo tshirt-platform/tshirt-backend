@@ -43,7 +43,7 @@ async function build(scope: Scope, order: TermsOrder): Promise<Terms | { refused
   const linked = new Set([...held.map((a) => a?.promotion_id), ...(order.promotions ?? []).map((p) => p?.id)].flatMap((id) => id ?? []))
 
   const own = [...codes].filter((code) => !isTierCode(code))
-  const tiers = tiersAt(await rowsOf(scope, { $like: TIER_CODES }).then((rows) => rows.filter((r) => r.is_automatic && isTierCode(r.code))), at)
+  const tiers = tiersAt(await rowsOf(scope, { $like: TIER_CODES }).then((rows) => rows.filter((r) => r.is_automatic && isTierCode(r.code))), at, [...codes].filter(isTierCode))
   const known = own.length > 0 ? await rowsOf(scope, { $in: own }) : []
   const found: TermPromotion[] = []
   for (const code of own) {

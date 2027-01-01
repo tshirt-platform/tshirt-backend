@@ -52,7 +52,9 @@ export const pricedChange = (kind: Kind) => async (req: MedusaRequest, res: Medu
         // A refusal goes out by itself
         res.json = json
         if (res.statusCode >= 400) return json(body)
-        withDiscounts(req.scope, body, orderId).then(json, next)
+        // What was called off is called off, whatever else is open on the order
+        const calledOff = step === "cancel" || (req.method === "DELETE" && !step)
+        withDiscounts(req.scope, body, orderId).then(json, (error) => (calledOff ? json(body) : next(error)))
         return res
       }
     }

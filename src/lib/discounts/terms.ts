@@ -94,11 +94,12 @@ export function termOf(row: PromotionRow): TermPromotion | null {
 
 /**
  * The rows by quantity that held at a moment. Saving the setting used to write off the old rows and make new ones, so
- * the database still knows what older orders were promised. Where it knows nothing of that day, today's rows are taken.
+ * the database still knows what older orders were promised. An order from before the first row was promised nothing. Only
+ * when it does carry a tier of another day (a draft that was placed later) are today's rows taken.
  */
-export function tiersAt(rows: PromotionRow[], at: Date): PromotionRow[] {
+export function tiersAt(rows: PromotionRow[], at: Date, carried: string[]): PromotionRow[] {
   const held = rows.filter((r) => r.created_at && new Date(r.created_at) <= at && (!r.deleted_at || new Date(r.deleted_at) > at))
-  const day = held.length > 0 ? held : rows.filter((r) => !r.deleted_at)
+  const day = carried.every((code) => held.some((r) => r.code === code)) ? held : rows.filter((r) => !r.deleted_at)
   return day.filter((r) => r.status === "active")
 }
 

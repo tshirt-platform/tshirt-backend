@@ -96,6 +96,34 @@ medusaIntegrationTestRunner({
         expect(await edit(id, 2)).toBe(383_200)
       })
 
+      it("gives an order from before the first tier no discount it never had", async () => {
+        await container.resolve("__pg_connection__").raw("delete from promotion")
+        const id = await place(12)
+        const db = container.resolve("__pg_connection__")
+        await db.raw("delete from order_terms")
+        await service().saveQuantityTiers(TIERS)
+        expect(await edit(id, 13)).toBe(13 * PRICE + DELIVERY)
+      })
+
+      it("leaves the edit of a draft to Medusa, also when its preview is opened", async () => {
+        await code("SALE10", "percentage", 10)
+        const id = await place(3)
+        const db = container.resolve("__pg_connection__")
+        await db.raw(`update "order" set status = 'draft', is_draft_order = true where id = ?`, [id])
+        await db.raw("delete from order_terms")
+        const { items } = await fetchOrder(id)
+        await post(`/admin/draft-orders/${id}/edit`)
+        await post(`/admin/draft-orders/${id}/edit/promotions`, { promo_codes: ["SALE10"] })
+        expect((await previewOf(id)).total).toBe(3 * PRICE * 0.9 + DELIVERY)
+        await post(`/admin/draft-orders/${id}/edit/items/item/${items[0].id}`, { quantity: 6 })
+        expect((await previewOf(id)).total).toBe(1_045_870)
+        await post(`/admin/draft-orders/${id}/edit/request`)
+        await post(`/admin/draft-orders/${id}/edit/confirm`)
+        expect((await fetchOrder(id)).total).toBe(1_045_870)
+        await post(`/admin/draft-orders/${id}/convert-to-order`)
+        expect(await edit(id, 2)).toBe(383_200)
+      })
+
       it("keeps a used-up code without counting a second use", async () => {
         const [sale] = await code("MOTLAN", "percentage", 10, {}, { limit: 1 })
         const id = await place(6, ["MOTLAN"])

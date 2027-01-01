@@ -9,12 +9,14 @@ const row = (id: string, from: number, until: number | null, over: Partial<Promo
 describe("the discounts an order was placed with", () => {
   it("takes the tiers that held on that day, switched off ones left out", () => {
     const rows = [row("old", 1, 5), row("new", 5, null), row("off", 1, 5, { status: "inactive" })]
-    expect(tiersAt(rows, day(3)).map((r) => r.id)).toEqual(["old"])
-    expect(tiersAt(rows, day(8)).map((r) => r.id)).toEqual(["new"])
+    expect(tiersAt(rows, day(3), []).map((r) => r.id)).toEqual(["old"])
+    expect(tiersAt(rows, day(8), []).map((r) => r.id)).toEqual(["new"])
   })
 
-  it("takes today's tiers for an order older than any of them", () => {
-    expect(tiersAt([row("gone", 2, 3), row("now", 4, null)], day(1)).map((r) => r.id)).toEqual(["now"])
+  it("gives no tier to an order older than any of them, unless it carries one", () => {
+    const rows = [row("gone", 2, 3), row("now", 4, null)]
+    expect(tiersAt(rows, day(1), [])).toEqual([])
+    expect(tiersAt(rows, day(1), ["SALE10"]).map((r) => r.id)).toEqual(["now"])
   })
 
   it("prefers the promotion the order points at, then the one of its day, then the latest", () => {

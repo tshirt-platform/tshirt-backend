@@ -22,7 +22,7 @@ const CAUSES: Record<string, string[]> = {
   exchange: [ITEM_ADD],
 }
 
-type Order = Omit<TermsOrder, "items" | "shipping_methods"> & { currency_code: string; items: EditedLine[]; shipping_methods: EditedLine[] }
+type Order = Omit<TermsOrder, "items" | "shipping_methods"> & { currency_code: string; is_draft_order?: boolean; items: EditedLine[]; shipping_methods: EditedLine[] }
 type Preview = Pick<Order, "items" | "shipping_methods">
 interface Change {
   id: string
@@ -31,7 +31,7 @@ interface Change {
   actions?: { id: string; action: string }[] | null
 }
 
-const ORDER_FIELDS = [...TERMS_FIELDS, "currency_code", "version", "items.*", "items.detail.*", "items.adjustments.*", "shipping_methods.*", "shipping_methods.adjustments.*"]
+const ORDER_FIELDS = [...TERMS_FIELDS, "currency_code", "is_draft_order", "version", "items.*", "items.detail.*", "items.adjustments.*", "shipping_methods.*", "shipping_methods.adjustments.*"]
 const orders = (scope: Scope) => scope.resolve(Modules.ORDER) as IOrderModuleService
 
 async function withProducts(scope: Scope, items: EditedLine[]): Promise<EditedLine[]> {
@@ -89,6 +89,11 @@ export async function repriceChange(scope: Scope, orderId: string): Promise<bool
   const causes = CAUSES[change?.change_type ?? ""]
   if (!change || !causes) return false
 
+  const { data } = await scope.resolve("query").graph({ entity: "order", fields: ORDER_FIELDS, filters: { id: orderId } })
+  const order = data[0] as unknown as Order
+  // Medusa prices the edit of a draft by itself, with the same kind of actions, and its terms are not settled yet
+  if (order.is_draft_order) return false
+
   const actions = change.actions ?? []
   const old = actions.filter((a) => OURS.includes(a.action)).map((a) => a.id)
   const drop = async () => {
@@ -99,8 +104,6 @@ export async function repriceChange(scope: Scope, orderId: string): Promise<bool
     return old.length > 0
   }
 
-  const { data } = await scope.resolve("query").graph({ entity: "order", fields: ORDER_FIELDS, filters: { id: orderId } })
-  const order = data[0] as unknown as Order
   const terms = await termsOfOrder(scope, order)
   if ("refused" in terms) return terms
   const refused = unknownCode(order, terms)
