@@ -1,5 +1,6 @@
 import { Button, InlineTip, Label, Text } from "@medusajs/ui"
 import { contrastProblems, type SiteColors } from "../../../lib/site/contrast"
+import { deriveColors } from "../../../lib/site/derive-colors"
 import { SITE_DEFAULTS } from "../../../lib/site/defaults"
 import { Card } from "./Shell"
 
@@ -25,16 +26,17 @@ function ColorInput({ label, where, value, onChange }: { label: string; where: s
   )
 }
 
-/** The colours next to a small picture of what they do to the store */
-function Sample({ colors: c }: { colors: SiteColors }) {
+/** The colours next to a small picture of what they do to the store, with the words as the store will colour them */
+function Sample({ colors }: { colors: SiteColors }) {
+  const c = deriveColors(colors)
   const strip = "flex items-center justify-between gap-x-3 px-4 py-3"
   return (
     <div aria-hidden className="overflow-hidden rounded-lg border text-sm font-semibold" style={{ backgroundColor: c.background, color: c.ink }}>
-      <div className={strip}><span>Tên cửa hàng</span><span className="px-3 py-1.5" style={{ backgroundColor: c.ink, color: "#ffffff" }}>Bắt đầu thiết kế</span></div>
-      <div className={strip} style={{ backgroundColor: c.accent }}>Phần đầu trang chủ</div>
-      <div className={strip} style={{ backgroundColor: c.leaf }}>Áo được in thế nào</div>
-      <div className={strip} style={{ backgroundColor: c.sun }}><span>Giá</span><span>190.000 đ</span></div>
-      <div className={strip} style={{ backgroundColor: c.ink, color: "#ffffff" }}><span>Tới lượt bạn</span><span className="px-3 py-1.5" style={{ backgroundColor: c.sun, color: c.ink }}>Chọn áo</span></div>
+      <div className={strip}><span>Tên cửa hàng</span><span className="px-3 py-1.5" style={{ backgroundColor: c.ink, color: c.paper }}>Bắt đầu thiết kế</span></div>
+      <div className={strip} style={{ backgroundColor: c.accent, color: c.onAccent }}>Phần đầu trang chủ</div>
+      <div className={strip} style={{ backgroundColor: c.leaf, color: c.onLeaf }}>Áo được in thế nào</div>
+      <div className={strip} style={{ backgroundColor: c.sun, color: c.onSun }}><span>Giá</span><span>190.000 đ</span></div>
+      <div className={strip} style={{ backgroundColor: c.ink, color: c.paper }}><span>Tới lượt bạn</span><span className="px-3 py-1.5" style={{ backgroundColor: c.sun, color: c.onSun }}>Chọn áo</span></div>
     </div>
   )
 }

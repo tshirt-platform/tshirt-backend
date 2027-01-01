@@ -432,12 +432,14 @@ Everything the store says and looks like, edited on the "Nội dung" pages (`src
 - `ShopSettingsService.change()` replaces a value under a lock. `save()` merges it, so a key left out stays there
 - Links go through `links.ts` and markdown through `markdownProblem`; never accept an address that did not. Pictures are kept as
   `/api/site-files/<name>` (the store's proxy); `adminPicture()` turns that into this server's address
-- Repeated from tshirt-store, change both: `markdown/` (the preview), `fonts.ts` (heading fonts), the anchors in `src/admin/lib/places.ts`
 - Group `design` ("Trình thiết kế"): inks, fonts, the T-shirt of the home page. It is only an offer: scenes and templates carry their own hex
   and font, so taking one away changes nothing that was saved. A font's `id` is its entry in `TEMPLATE_FONTS` and never changes; `name` is what
   people read, also in the template editor. Ink and font names are kept here only, not among the interface texts
 - `selling.max_quantity` is the most of one line in a cart. `src/workflows/hooks/limit-quantity.ts` refuses more while adding and changing,
   `check-cart.ts` when the order is placed (the limit may have come down since)
+- The same files as in tshirt-store, held together by hashes in `tests/unit/lib/site/{markdown.fixture,derive-colors}.json`:
+  `markdown/{blocks,inline,marks}.ts` and `derive-colors.ts`. Copy a changed file and its JSON to the other repo. `markdown/href.ts` differs
+- Repeated from tshirt-store, change both: `fonts.ts` (heading fonts), the anchors in `src/admin/lib/places.ts`
 - Closing the shop is refused on the server: `src/workflows/hooks/check-cart.ts`. Medusa takes one handler for that hook, so
   anything else that may stop an order is added to its `CHECKS`
 - Starter pages come from `src/migration-scripts/seed-site-content.ts` (once per database). `[điền vào đây]` marks what only the

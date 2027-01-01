@@ -1,4 +1,5 @@
-import { contrast, contrastProblems } from "../../../../src/lib/site/contrast"
+import { contrastProblems } from "../../../../src/lib/site/contrast"
+import { contrast } from "../../../../src/lib/site/derive-colors"
 import { SITE_DEFAULTS } from "../../../../src/lib/site/defaults"
 import { GROUP_NAMES, GROUPS, isGroup, type GroupName } from "../../../../src/lib/site/groups"
 import { readGroup, readTexts } from "../../../../src/lib/site/load"

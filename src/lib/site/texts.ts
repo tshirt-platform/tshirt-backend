@@ -1,3 +1,5 @@
+import { hasBroken } from "./characters"
+
 /** One text of the store's interface as the store describes it */
 export interface CatalogText {
   key: string
@@ -15,6 +17,7 @@ export const placeholdersOf = (text: string): string[] => [...new Set([...text.m
 export function overrideProblem(text: string, original: string): string | null {
   if (!text.trim()) return "Chữ không được để trống."
   if (text.length > MAX_TEXT) return `Chữ dài tối đa ${MAX_TEXT} ký tự.`
+  if (hasBroken(text)) return "Chữ có ký tự lạ. Hãy gõ lại thay vì dán vào."
   const known = placeholdersOf(original)
   const unknown = placeholdersOf(text).filter((p) => !known.includes(p))
   if (unknown.length === 0) return null

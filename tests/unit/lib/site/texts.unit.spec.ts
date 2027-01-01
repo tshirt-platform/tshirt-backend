@@ -14,6 +14,10 @@ describe("wordings of the shop's own", () => {
     expect(overrideProblem("Giỏ {n}", cart.text)).toMatch(/\{n\}.*\{count\}/)
     expect(overrideProblem("  ", cart.text)).toBeTruthy()
   })
+  it.each(["a\u0000b", "a\u0007b", "nửa \ud83d emoji"])("may not hold what a database cannot keep: %j", (text) => {
+    expect(overrideProblem(text, cart.text)).toMatch(/ký tự lạ/)
+  })
+  it("may hold whole emoji, tabs and line breaks", () => expect(overrideProblem("👕\tmột\nhai", cart.text)).toBeNull())
 
   it("are no override when they say the default", () => {
     expect(withWording({ cart: "x" }, cart, cart.text)).toEqual({})

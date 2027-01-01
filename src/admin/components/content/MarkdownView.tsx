@@ -52,7 +52,7 @@ function Part({ block }: { block: Block }): ReactNode {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead><tr className="border-b">{block.head.map((cell, i) => <th key={i} className="px-2 py-1.5"><Words nodes={cell} /></th>)}</tr></thead>
-            <tbody>{block.rows.map((row, i) => <tr key={i} className="border-b last:border-b-0">{row.map((cell, n) => <td key={n} className="px-2 py-1.5 align-top"><Words nodes={cell} /></td>)}</tr>)}</tbody>
+            <tbody>{block.rows.map((row, i) => <tr key={i} className="border-b last:border-b-0">{row.map((cell, n) => <td key={n} className="px-2 py-1.5 align-top"><Words nodes={cell} /></td>)}{row.length < block.head.length && <td colSpan={block.head.length - row.length} />}</tr>)}</tbody>
           </table>
         </div>
       )

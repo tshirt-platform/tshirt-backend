@@ -1,4 +1,8 @@
 import { parseInline, type Inline } from "./inline"
+import { work } from "./marks"
+
+// The same file is in tshirt-store (src/lib/markdown) and tshirt-backend (src/lib/site/markdown). Change both, and the
+// hashes in fixture.json next to each one's tests
 
 export type Block =
   | { type: "heading"; level: number; children: Inline[] }
@@ -6,20 +10,29 @@ export type Block =
   | { type: "list"; ordered: boolean; start: number; items: Block[][] }
   | { type: "quote"; children: Block[] }
   | { type: "code"; text: string }
+  /** A row has the cells that were written, which may be fewer than the head has */
   | { type: "table"; head: Inline[][]; rows: Inline[][][] }
   | { type: "rule" }
 
-const HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*$/
+const HEADING = /^ {0,3}(#{1,6})\s+(\S.*)?$/
 const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/
 const QUOTE = /^ {0,3}> ?/
 const FENCE = /^ {0,3}(```|~~~)/
 const ITEM = /^( {0,3})([-*+]|\d{1,9}[.)])( +|$)/
-const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+
+/** Signs after the words close a heading; those of "C#" belong to it */
+function headingWords(text: string): string {
+  const words = text.trimEnd()
+  let end = words.length
+  while (words[end - 1] === "#") end--
+  return end === 0 || /\s/.test(words[end - 1]) ? words.slice(0, end).trimEnd() : words
+}
 
 const cells = (line: string): string[] =>
   line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"))
 
-const isTable = (lines: string[], i: number): boolean => lines[i].includes("|") && DIVIDER.test(lines[i + 1] ?? "") && (lines[i + 1] ?? "").includes("-")
+const isDivider = (line: string): boolean => /^[\s|:-]*$/.test(line) && line.includes("-") && cells(line).every((c) => /^:?-+:?$/.test(c))
+const isTable = (lines: string[], i: number): boolean => lines[i].includes("|") && isDivider(lines[i + 1] ?? "")
 const startsBlock = (lines: string[], i: number): boolean =>
   [HEADING, RULE, QUOTE, FENCE, ITEM].some((r) => r.test(lines[i])) || isTable(lines, i)
 
@@ -35,6 +48,12 @@ function listAt(lines: string[], from: number, depth: number): Taken {
   const sameKind = (mark: string) => (ordered ? /\d/.test(mark) && mark.at(-1) === first.at(-1) : mark === first)
   const items: string[][] = []
   let i = from
+  /** The first line from here on that is not empty, looked for once however many are empty */
+  let filled = from
+  const nextFilled = (at: number): string | undefined => {
+    for (filled = Math.max(filled, at); filled < lines.length && !lines[filled].trim(); filled++) work.steps++
+    return lines[filled]
+  }
   while (i < lines.length) {
     const mark = ITEM.exec(lines[i])
     if (!mark || RULE.test(lines[i]) || !sameKind(mark[2])) break
@@ -45,7 +64,7 @@ function listAt(lines: string[], from: number, depth: number): Taken {
       const inside = line.search(/\S/)
       if (inside < 0) {
         // An empty line ends the list unless what follows still belongs to it
-        const after = lines.slice(i).find((l) => l.trim())
+        const after = nextFilled(i)
         if (after === undefined || (after.search(/\S/) < Math.min(indent, 2) && !ITEM.test(after))) break
         item.push("")
       } else if (inside >= Math.min(indent, 2)) item.push(line.slice(Math.min(inside, indent)))
@@ -61,19 +80,19 @@ function listAt(lines: string[], from: number, depth: number): Taken {
 function blockAt(lines: string[], i: number, depth: number): Taken {
   const line = lines[i]
   const heading = HEADING.exec(line)
-  if (heading) return { block: { type: "heading", level: heading[1].length, children: parseInline(heading[2]) }, next: i + 1 }
+  if (heading) return { block: { type: "heading", level: heading[1].length, children: parseInline(headingWords(heading[2] ?? "")) }, next: i + 1 }
   if (RULE.test(line)) return { block: { type: "rule" }, next: i + 1 }
   const fence = FENCE.exec(line)?.[1]
   if (fence) {
-    const end = lines.findIndex((l, n) => n > i && l.trim().startsWith(fence))
-    const to = end < 0 ? lines.length : end
+    let to = i + 1
+    while (to < lines.length && !lines[to].trim().startsWith(fence)) to++
     return { block: { type: "code", text: lines.slice(i + 1, to).join("\n") }, next: to + 1 }
   }
   if (isTable(lines, i)) {
     const head = cells(line)
     let to = i + 2
     while (to < lines.length && lines[to].trim() && lines[to].includes("|")) to++
-    const rows = lines.slice(i + 2, to).map((l) => cells(l)).map((row) => head.map((_, c) => parseInline(row[c] ?? "")))
+    const rows = lines.slice(i + 2, to).map((l) => cells(l).slice(0, head.length).map((c) => parseInline(c)))
     return { block: { type: "table", head: head.map((c) => parseInline(c)), rows }, next: to }
   }
   if (QUOTE.test(line)) {
