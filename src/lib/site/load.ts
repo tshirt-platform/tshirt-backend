@@ -58,6 +58,7 @@ export const siteForStore = ({ groups, texts }: Site, pages: Pick<ContentPageRow
   seo: groups.seo,
   menus: groups.menus,
   delivery: groups.delivery.promised,
+  selling: groups.selling,
   home: groups.home,
   texts,
   pages: pages.map(({ slug, title, in_footer }) => ({ slug, title, in_footer })),

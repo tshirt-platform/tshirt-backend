@@ -1,4 +1,5 @@
 import { z } from "zod"
+import type { Refused } from "../refusal"
 
 export const MAX_PROMPT = 300
 
@@ -7,13 +8,21 @@ export const requestSchema = z.object({
   visitor: z.string().uuid(),
   prompt: z.string({ required_error: "Hãy mô tả hình bạn muốn." })
     .transform((v) => v.replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim())
-    .refine((v) => v.length >= 3, "Hãy mô tả hình bạn muốn, ví dụ “mèo phi hành gia”.")
-    .refine((v) => v.length <= MAX_PROMPT, `Mô tả dài tối đa ${MAX_PROMPT} ký tự.`),
+    .refine((v) => v.length >= 3, { message: "Hãy mô tả hình bạn muốn, ví dụ “mèo phi hành gia”.", params: { code: "ai_prompt_short" } })
+    .refine((v) => v.length <= MAX_PROMPT, { message: `Mô tả dài tối đa ${MAX_PROMPT} ký tự.`, params: { code: "ai_prompt_long", values: { count: MAX_PROMPT } } }),
   cloth: z.enum(["light", "dark"]),
   /** From the bot check, when the shop has it on */
   bot_token: z.string().max(2048).optional(),
 })
 export type PictureOrder = z.infer<typeof requestSchema>
+
+/** What is wrong with a request. Only the description is the customer's own doing */
+export function requestProblem(error: z.ZodError): Refused {
+  const issue = error.issues[0]
+  if (issue?.path[0] !== "prompt") return { code: "ai_request_invalid", message: issue?.message ?? "Dữ liệu không hợp lệ." }
+  const { code = "ai_prompt_short", values } = (issue.code === "custom" ? issue.params : undefined) ?? {}
+  return { code, message: issue.message, ...(values && { values }) }
+}
 
 /**
  * Names that are nobody's everyday word. This only saves a paid picture that could not be sold anyway; the

@@ -23,6 +23,7 @@ export const SITE_DEFAULTS: SiteGroups = {
   },
   status: { open: true, notice: "" },
   delivery: { promised: { min_days: 3, max_days: 5 } },
+  selling: { max_quantity: 100, per_page: 12 },
   contact: { phone: "", email: "", zalo: "", facebook: "", instagram: "", tiktok: "", address: "", hours: "", company: "", tax_code: "" },
   menus: {
     header: [
