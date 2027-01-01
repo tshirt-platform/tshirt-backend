@@ -370,6 +370,9 @@ A customer describes a picture in the editor, chooses one of a few and puts it o
   daily limits (Vietnam's day) and one job at a time per customer. `request_key` makes a repeated click find the first job
 - `charged` only goes down when the service is sure it asked nothing. A `PictureError` without `charged` counts in full, and nothing is tried twice
 - The visitor id comes from the browser and can be changed by anyone; the shop's daily limit is what caps the bill
+- Addresses are counted by network (`networkOf`): a whole IPv6 /64 is one customer
+- File names are written to the job before the files are stored, so only those of a `done` job are sure to exist. A former bucket that is
+  gone only gives a warning in the clean-up; the storage in use has to answer before a job is forgotten
 - Pictures must be whole PNGs with transparency (`pictureProblem`). They are kept under `ai-pictures/` for a week, then
   `src/jobs/clear-ai-pictures.ts` removes them and what the customer typed. Designs carry their own copy
 

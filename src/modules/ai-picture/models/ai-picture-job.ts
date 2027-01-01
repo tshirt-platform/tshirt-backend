@@ -20,7 +20,7 @@ const AiPictureJob = model.define("ai_picture_job", {
   quality: model.text(),
   /** Pictures the service may have charged for. Starts at what was asked and only goes down when it is sure */
   charged: model.number(),
-  /** Storage keys of the pictures */
+  /** Storage keys of the pictures. Written before they are stored, so only those of a done job are sure to be there */
   files: model.json().nullable(),
 }).indexes([{ on: ["created_at"] }])
 

@@ -76,6 +76,14 @@ class AiPictureService extends MedusaService({ AiPictureJob }) {
     return { job: job as unknown as Job, fresh: true }
   }
 
+  /** Notes where pictures are about to be stored, so that the clean-up finds them even after a crash */
+  @InjectTransactionManager()
+  async noteFiles(id: string, files: string[], @MedusaContext() shared: Shared = {}): Promise<void> {
+    await this.manager(shared).execute(
+      "update ai_picture_job set files = ?::jsonb, updated_at = now() where id = ? and status = 'running'", [JSON.stringify(files), id]
+    )
+  }
+
   /** Ends a job that is still running; one that was given up in the meantime stays as it is */
   @InjectTransactionManager()
   async finish(
@@ -85,7 +93,7 @@ class AiPictureService extends MedusaService({ AiPictureJob }) {
   ): Promise<boolean> {
     const files = "files" in end ? JSON.stringify(end.files) : null
     const rows = (await this.manager(shared).execute(
-      `update ai_picture_job set status = ?, failure = ?, files = ?::jsonb, charged = ?, updated_at = now()
+      `update ai_picture_job set status = ?, failure = ?, files = coalesce(?::jsonb, files), charged = ?, updated_at = now()
        where id = ? and status = 'running' returning id`,
       [files ? "done" : "failed", "failure" in end ? end.failure : null, files, end.charged, id]
     )) as unknown[]
@@ -107,9 +115,10 @@ class AiPictureService extends MedusaService({ AiPictureJob }) {
     return rows.map((r) => ({ ...r, pictures: Number(r.pictures) }))
   }
 
-  /** Jobs that still hold what a person typed or a picture they asked for */
-  async listStale(before: Date, take: number): Promise<Job[]> {
-    const rows = await this.listAiPictureJobs({ created_at: { $lt: before }, visitor: { $ne: "" } }, { take, order: { created_at: "ASC" } })
+  /** Jobs that still hold what a person typed or a picture they asked for, in the order of their ids */
+  async listStale(before: Date, take: number, afterId = ""): Promise<Job[]> {
+    const filter = { created_at: { $lt: before }, visitor: { $ne: "" }, id: { $gt: afterId } }
+    const rows = await this.listAiPictureJobs(filter, { take, order: { id: "ASC" } })
     return rows as unknown as Job[]
   }
 

@@ -86,9 +86,19 @@ describe("/store/ai-pictures/:id/:index", () => {
     return res
   }
   it("sends a picture of the job, and only those", async () => {
-    find.mockResolvedValue({ ...job, files: ["ai-pictures/a.png"] })
+    find.mockResolvedValue({ ...job, status: "done", files: ["ai-pictures/a.png"] })
     readPicture.mockResolvedValue(Buffer.from("png"))
     expect((await get("0")).send).toHaveBeenCalledWith(Buffer.from("png"))
     for (const bad of ["1", "x", "-1", "__proto__"]) expect((await get(bad)).status).toHaveBeenCalledWith(404)
+  })
+  it("does not send one that may not be stored yet", async () => {
+    find.mockResolvedValue({ ...job, status: "failed", files: ["ai-pictures/a.png"] })
+    expect((await get("0")).status).toHaveBeenCalledWith(404)
+    expect(readPicture).not.toHaveBeenCalled()
+  })
+  it("stops an address that downloads without end", async () => {
+    find.mockResolvedValue(null)
+    for (let i = 0; i < 300; i++) await get("0")
+    expect((await get("0")).status).toHaveBeenCalledWith(429)
   })
 })

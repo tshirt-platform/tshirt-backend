@@ -88,6 +88,20 @@ moduleIntegrationTestRunner<AiPictureService>({
         expect(await service.find(id)).toMatchObject({ status: "done", files: ["ai-pictures/a.png"], charged: 1, failure: null })
       })
 
+      it("keeps the names of files noted before a failure, for the clean-up", async () => {
+        const { id } = await begin()
+        await service.noteFiles(id, ["ai-pictures/a.png"])
+        await service.finish(id, { failure: "storage", charged: 2 })
+        expect(await service.find(id)).toMatchObject({ status: "failed", files: ["ai-pictures/a.png"] })
+      })
+
+      it("pages through old jobs by id", async () => {
+        const ids = (await Promise.all([begin(), begin(), begin()])).map((j) => j.id).sort()
+        const first = await service.listStale(new Date(Date.now() + 1000), 2)
+        expect(first.map((j) => j.id)).toEqual(ids.slice(0, 2))
+        expect((await service.listStale(new Date(Date.now() + 1000), 2, ids[1])).map((j) => j.id)).toEqual(ids.slice(2))
+      })
+
       it("forgets the person but keeps the count", async () => {
         const { id } = await begin({ prompt: "tên tôi" })
         await service.finish(id, { files: ["a"], charged: 2 })

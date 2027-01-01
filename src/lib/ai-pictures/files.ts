@@ -19,17 +19,25 @@ export function pictureProblem(bytes: Buffer): string | null {
   return bytes.subarray(-8, -4).toString("latin1") === "IEND" ? null : "cut off"
 }
 
-export async function storePicture(bytes: Buffer): Promise<string> {
-  const key = `ai-pictures/${randomUUID()}.png`
+export const newPictureKey = (): string => `ai-pictures/${randomUUID()}.png`
+
+export async function storePicture(key: string, bytes: Buffer): Promise<void> {
   await (await getDesignStorage()).put(key, bytes, "image/png")
-  return key
 }
 
 export const readPicture = async (key: string): Promise<Buffer | null> => (KEY.test(key) ? readDesignFile(key) : null)
 
-/** From every place this server has keys for; the bucket may have changed since */
-export async function removePicture(key: string): Promise<void> {
-  if (!KEY.test(key)) return
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/**
+ * From every place this server has keys for, since the bucket may have changed. Throws when the one in use
+ * fails. A former one may be closed for good, so that only comes back as a warning
+ */
+export async function removePicture(key: string): Promise<string[]> {
+  if (!KEY.test(key)) return []
   const { stores } = await getDesignStorage()
-  await Promise.all(stores.map((store) => store.remove(key)))
+  const results = await Promise.allSettled(stores.map(async (store) => store.remove(key)))
+  const failed = results.flatMap((r, i) => (r.status === "rejected" ? [{ i, error: r.reason as unknown }] : []))
+  if (failed[0]?.i === 0) throw failed[0].error
+  return failed.map(({ i, error }) => `old pictures stay in ${stores[i].address}: ${reason(error)}`)
 }
