@@ -57,6 +57,7 @@ export default defineMiddlewares({
     { matcher: "/admin/content-pages", method: ["POST"], bodyParser: { sizeLimit: "1mb" } },
     { matcher: "/admin/content-pages/:id", method: ["POST"], bodyParser: { sizeLimit: "1mb" } },
     { matcher: "/admin/quantity-discounts*", middlewares: [adminAuth] },
+    { matcher: "/admin/promotion-minimums*", middlewares: [adminAuth] },
     { matcher: "/store/carts*", method: ["POST", "DELETE"], middlewares: [refusePromoCodes] },
     // A group is sent whole: fifty people with two sides each pass the usual 100 KB
     { matcher: "/store/carts/:id/groups/:groupId", method: ["PUT"], bodyParser: { sizeLimit: "2mb" } },

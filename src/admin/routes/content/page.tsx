@@ -4,6 +4,8 @@ import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ArrowUpRightOnBox, BookOpen, ChevronRight } from "@medusajs/icons"
 import { Badge, Button, Container, Heading, Text } from "@medusajs/ui"
 import { Failed } from "../../components/content/Shell"
+import { STATES } from "../../lib/announcement"
+import { announcementState } from "../../../lib/site/announcement"
 import { fetchSite, problemText, type SiteView } from "../../lib/site"
 
 type Part = { to: string; name: string; text: string; state: (v: SiteView) => { text: string; todo?: boolean } | null }
@@ -11,6 +13,7 @@ type Part = { to: string; name: string; text: string; state: (v: SiteView) => { 
 const PARTS: Part[] = [
   { to: "brand", name: "Thương hiệu", text: "Tên, logo, màu, phông tiêu đề, cách hiện trên Google", state: ({ groups: g }) => (g.brand.logo_url ? null : { text: "Chưa có logo", todo: true }) },
   { to: "status", name: "Mở bán, giao hàng", text: "Nhận đơn hay tạm nghỉ, bao lâu thì giao", state: ({ groups: g }) => (g.status.open ? { text: "Đang nhận đơn" } : { text: "Đang ngừng nhận đơn", todo: true }) },
+  { to: "announcement", name: "Băng báo", text: "Dòng chữ trên đầu mọi trang, cho khuyến mãi hoặc thông báo", state: ({ groups: g }) => ({ text: STATES[announcementState(g.announcement)].text }) },
   { to: "contact", name: "Liên hệ", text: "Điện thoại, Zalo, mạng xã hội, địa chỉ, mã số thuế", state: ({ groups: { contact: c } }) => (c.phone || c.email || c.zalo ? null : { text: "Chưa điền", todo: true }) },
   { to: "menu", name: "Menu", text: "Link ở đầu và cuối trang", state: () => null },
   { to: "home", name: "Trang chủ", text: "Đổi chữ, đổi thứ tự, ẩn hoặc thêm phần", state: ({ groups: g }) => ({ text: `${g.home.sections.filter((s) => s.visible).length} phần đang hiện` }) },

@@ -343,6 +343,7 @@ Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, 
 | GET | `/store/quantity-discounts` | The rows that are on, for the hints in the store |
 | POST, DELETE | `/store/carts/:id/discount-code` | Put one code on a cart (replacing the one it had), or take it off. Limited to 20 tries in 10 minutes per network |
 | GET, POST | `/admin/quantity-discounts` | The page Cài đặt > Giảm theo số lượng |
+| GET, POST | `/admin/promotion-minimums/:id` | The smallest order of a code: widget "Đơn tối thiểu" at the end of a promotion's page |
 
 - `src/modules/shop-promotion` is Medusa's Promotion Module with our service in it: same tables and migrations. Carts and draft orders go
   through its `computeActions`. An order that was placed does not: see "Changing an order" below
@@ -356,6 +357,10 @@ Provider ids are the way to pay: `pp_system_default` (COD), `pp_sepay_deposit`, 
 - `promo_codes` is refused on Medusa's own cart routes (`one-door.ts`): they tell which codes exist and have no limit on guessing
 - Texts of refusals are in `code-problem.ts`. A code that is off, not started or for certain customers reads like an unknown one
 - `discountsOf(order)` (`lib/discounts/order.ts`) lists the discounts of an order; load `DISCOUNT_FIELDS` for it
+- Smallest order (`minimum.ts`): a rule on `goods_total`, the prices before any discount and without delivery, which `withTierFirst` puts in the
+  context. The dashboard neither shows nor touches rules it does not know. In an edit only taking goods away can lose the code
+- A cancelled order gives the use of its code and campaign back, which Medusa does not do (`give-back.ts`): called by `orderChanged`, and by
+  `src/jobs/give-back-codes.ts` for lost events. `uses_returned_at` in `order-terms` makes it once per order. Orders from drafts were never counted
 - An order of 0 dong has no payment at all: nothing to transfer and nothing to collect
 
 Changing an order (`lib/discounts/reprice.ts`, called around the admin routes by `order-change-door.ts`):
@@ -378,7 +383,7 @@ Making a code, in the admin under Promotions > Create:
 - Percentage: "Percentage off order", method "Promotion code", status Active, value 10
 - Fixed amount: "Amount off order", the same, currency VND, value 50000. It is taken off once per order, not per piece
 - Certain products only: the "off product" types. Delivery: "Free shipping"; customers can enter it once a way of delivery is chosen
-- Last day and number of uses: in the Campaign step. The admin has no field for a minimum order amount
+- Last day and number of uses: in the Campaign step. Minimum order amount: our widget on the promotion, once it is made
 
 ## Emails
 
@@ -464,7 +469,7 @@ Everything the store says and looks like, edited on the "Nội dung" pages (`src
 | GET | `/store/site` | Name, colours, contact, menus, home page, changed texts and the list of published pages |
 | GET | `/store/pages/:slug` | One published page, with `{dien_thoai}` and the like filled in |
 | GET | `/store/site-files/:name`, `/site-files/:name` | An uploaded picture. Medusa wants the publishable key under `/store`; the other one is for browsers |
-| GET, PUT | `/admin/site`, `/admin/site/:group` | All settings; save one group (brand, seo, status, delivery, contact, menus, home, design) |
+| GET, PUT | `/admin/site`, `/admin/site/:group` | All settings; save one group (brand, seo, status, announcement, delivery, contact, menus, home, design) |
 | GET, PUT | `/admin/site/texts` | The store's own texts (asked from its `/api/texts-catalog`, found through `STORE_CORS`) and the shop's wordings |
 | POST | `/admin/site/files?use=` | Upload a picture (raw body): logo, favicon, share, content. SVG is refused |
 | GET, POST, DELETE, PUT | `/admin/content-pages[/:id]`, `/order` | Pages in markdown, their order |
@@ -483,6 +488,7 @@ Everything the store says and looks like, edited on the "Nội dung" pages (`src
 - The same files as in tshirt-store, held together by hashes in `tests/unit/lib/site/{markdown.fixture,derive-colors}.json`:
   `markdown/{blocks,inline,marks}.ts` and `derive-colors.ts`. Copy a changed file and its JSON to the other repo. `markdown/href.ts` differs
 - Repeated from tshirt-store, change both: `fonts.ts` (heading fonts), the anchors in `src/admin/lib/places.ts`
+- Group `announcement` ("Băng báo") is the bar above every page. `announcement.ts` decides by its dates; `/store/site` only has it while it is shown
 - Closing the shop is refused on the server: `src/workflows/hooks/check-cart.ts`. Medusa takes one handler for that hook, so
   anything else that may stop an order is added to its `CHECKS`
 - Starter pages come from `src/migration-scripts/seed-site-content.ts` (once per database). `[điền vào đây]` marks what only the

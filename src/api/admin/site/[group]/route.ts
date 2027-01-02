@@ -6,7 +6,7 @@ import { firstMessage } from "../../print-board/validators"
 import { answerOutdated } from "../helpers"
 import { groupSchema } from "../validators"
 
-/** Replaces one group: brand, seo, status, delivery, selling, contact, menus, home or design. The others are not touched */
+/** Replaces one group: brand, seo, status, announcement, delivery, selling, contact, menus, home or design. The others are not touched */
 export async function PUT(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const { group } = req.params
   if (!isGroup(group)) {

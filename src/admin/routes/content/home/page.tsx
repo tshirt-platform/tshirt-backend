@@ -62,6 +62,6 @@ const HomeContentPage = () => {
   )
 }
 
-export const config = defineRouteConfig({ label: "Trang chủ", rank: 5 })
+export const config = defineRouteConfig({ label: "Trang chủ", rank: 6 })
 
 export default HomeContentPage

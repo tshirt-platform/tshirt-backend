@@ -1,3 +1,4 @@
+import { countGoods } from "./minimum"
 import { COUNT, countItems, isTierCode } from "./tiers"
 
 export interface Adjustment {
@@ -47,6 +48,8 @@ export async function withTierFirst<A extends object>(
   compute: (codes: string[], context: DiscountContext) => Promise<A[]>, atLeast = 0
 ): Promise<A[]> {
   const items = context.items ?? []
+  // By the prices before any discount, so that no discount can take the next one away
+  context = { ...countGoods(items), ...context }
   const bare = items.map((line) => ({ ...line, adjustments: undefined }))
   const pieces = Math.max(countItems(items)[COUNT], atLeast)
   const tier = (await compute([], { ...context, shipping_methods: [], items: bare, [COUNT]: pieces }))
