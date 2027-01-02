@@ -32,6 +32,11 @@ const item = (side: "front" | "back", extra = {}) => ({
 })
 
 describe("toPrintJobData", () => {
+  it("passes on what the shop has to be told", () => {
+    expect(toPrintJobData("order_123", item("front", { notes: "Polo" })).notes).toBe("Polo")
+    expect(toPrintJobData("order_123", item("front"))).not.toHaveProperty("notes")
+  })
+
   it("flattens the garment snapshot and placement into job columns", () => {
     expect(
       toPrintJobData("order_123", item("front", { garment, placement, preview_url: "https://s3.example.com/front.jpg" }))
