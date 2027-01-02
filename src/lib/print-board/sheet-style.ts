@@ -10,7 +10,7 @@ h1{font-size:24px;margin:0}h2{font-size:18px;margin:5mm 0 2mm;break-after:avoid;
 .stop{background:#a8003f;color:#fff;font-size:24px;font-weight:700;text-align:center;padding:2mm;margin-top:3mm}
 .take{border:1px solid #999;padding:2mm 3mm;margin-bottom:2mm;font-size:15px;break-inside:avoid}
 table{border-collapse:collapse;width:100%}thead{display:table-header-group}tr{break-inside:avoid}
-th,td{border:1px solid #999;padding:1.5mm 2mm;text-align:left;vertical-align:middle;overflow-wrap:anywhere}th{background:#f1f1ec}
+th,td{border:1px solid #999;padding:1.5mm 2mm;text-align:left;vertical-align:middle;overflow-wrap:break-word}th{background:#f1f1ec;white-space:nowrap}
 .no{font-size:19px;font-weight:700;text-align:center;white-space:nowrap}.pics{white-space:nowrap}
 .pics img{height:17mm;max-width:17mm;object-fit:contain}.tick{width:10mm}.look{color:#a8003f;font-weight:700;white-space:nowrap}`
 

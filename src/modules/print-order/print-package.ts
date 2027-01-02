@@ -95,6 +95,7 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
   const spec = buildPrintSpec({
     orderNo: context.orderNo,
     place,
+    several: input.several,
     title: context.title,
     job,
     plan,

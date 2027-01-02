@@ -25,6 +25,10 @@ describe("pieces printed from one file", () => {
     expect(printedTogether(jobs, jobs[5]).map((j) => j.id)).toEqual(["6"])
     expect(Object.fromEntries(firstOfEach(jobs))).toEqual({ 1: "1", 2: "1", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7" })
   })
+  it("go by the lowest place in their group, whichever was made first", () => {
+    const sizes = [job("1", { group: member("g", 2) }), job("2", { group: member("g", 1) })]
+    expect(printedTogether(sizes, sizes[0]).map((j) => j.id)).toEqual(["2", "1"])
+  })
   it("are counted by size", () => {
     expect(sizesText([jobs[0], jobs[1], job("8", { garment_size: "S" })])).toBe("S ×3, L ×1")
     expect(sizesText([jobs[0]])).toBe("S")

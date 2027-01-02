@@ -68,6 +68,8 @@ export type PrintSpec = {
   item_no: number
   /** Whose piece it is, when it was ordered as part of a group */
   group: Place["group"]
+  /** One print file for several pieces of the order: garment.size and quantity are those of all of them */
+  several: boolean
   job_id: string
   garment: {
     title: string | null
@@ -87,6 +89,7 @@ export type PrintSpec = {
 export type SpecInput = {
   orderNo: string
   place: Place
+  several?: boolean
   title: string | null
   job: JobForSpec
   plan: PrintPlan
@@ -140,6 +143,7 @@ export function buildPrintSpec(input: SpecInput): PrintSpec {
     order_no: input.orderNo,
     item_no: input.place.item_no,
     group: input.place.group,
+    several: input.several ?? false,
     job_id: job.id,
     garment: {
       title: input.title,

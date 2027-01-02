@@ -22,6 +22,7 @@ describe("buildPrintSpec", () => {
       order_no: "1001",
       item_no: 1,
       group: null,
+      several: false,
       job_id: "pj_1",
       garment: {
         title: "T-shirt Basic", type: "tshirt", size: "L", color_name: "Đen", color_hex: "#1A1A1A",

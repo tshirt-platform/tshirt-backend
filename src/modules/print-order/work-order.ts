@@ -48,8 +48,8 @@ export function buildWorkOrderHtml(input: {
   const size = print.print_size_mm
   // Repeated on every page with the heading: this sheet may lie on the press without its first page
   const stop = spec.warnings.find((w) => w.code === "unpaid" || w.code === "order_canceled")
-  const where = spec.group ? `${groupTitle(spec.group)}, số ${spec.group.no}/${spec.group.of}` : `Món ${spec.item_no}`
-  const wearer = spec.group ? wearerText(spec.group) : ""
+  const where = spec.group ? groupTitle(spec.group) + (spec.several ? "" : `, số ${spec.group.no}/${spec.group.of}`) : `Món ${spec.item_no}`
+  const wearer = spec.group && !spec.several ? wearerText(spec.group) : ""
   const fact = (label: string, html: string, wide = false) => `<div class="fact${wide ? " wide" : ""}"><span>${label}</span><strong>${html}</strong></div>`
 
   return `<!doctype html>
@@ -65,7 +65,7 @@ ${fact("Size", escapeHtml(garment.size ?? "Chưa rõ"))}
 ${fact("Số lượng", String(garment.quantity))}
 ${fact("In ở", SIDE[print.side])}
 </section>
-${wearer ? `<div class="wearer">Của <b>${escapeHtml(wearer)}</b></div>` : ""}
+${spec.several ? '<div class="wearer">Một file dùng chung cho mọi size ghi ở trên</div>' : ""}${wearer ? `<div class="wearer">Của <b>${escapeHtml(wearer)}</b></div>` : ""}
 ${spec.warnings.length ? `<section class="warn"><h2>Cần xem trước khi in</h2><ul>${spec.warnings.map((w) => `<li><b>${escapeHtml(w.problem)}</b> ${escapeHtml(w.action)}</li>`).join("")}</ul></section>` : ""}
 <table>
 <tr><th>Cách in</th><td><b>${METHOD_LABEL[print.method]}.</b> ${METHOD_TEXT[print.method]}${switched}${mirror ? `<div class="mirror">${mirror}</div>` : ""}</td></tr>

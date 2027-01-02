@@ -46,7 +46,9 @@ const printKey = (job: OrderJob): string =>
 export function printedTogether<T extends OrderJob>(jobs: T[], job: T): T[] {
   if (job.status === "cancelled") return [job]
   const key = printKey(job)
-  return inOrder(jobs).filter((j) => j.id === job.id || (j.status !== "cancelled" && printKey(j) === key))
+  // The lowest place first: the file is named after it. Jobs of one order are made at about the same moment
+  const place = (j: T): number => parseGroupMember(j.group)?.no ?? 0
+  return inOrder(jobs).sort((a, b) => place(a) - place(b)).filter((j) => j.id === job.id || (j.status !== "cancelled" && printKey(j) === key))
 }
 
 /** For each job the first one printed from the same file */
