@@ -59,6 +59,13 @@ describe("the sheets", () => {
     expect(summaryHtml({ ...order, status: "waiting_payment" }, prints)).toContain("CHƯA NHẬN TIỀN")
   })
 
+  it("say when something in the order was never printed, and not when it was cancelled", async () => {
+    const prints = await units()
+    expect(summaryHtml(order, prints)).not.toContain("CHƯA ĐỦ ĐƠN")
+    const html = summaryHtml({ ...order, items: [...order.items, item("polo", { title: "Polo <b>", quantity: 2 }), item("gone", { quantity: 0 })] }, prints)
+    expect(html).toContain("CHƯA ĐỦ ĐƠN: Polo &lt;b&gt; ×2 không có lệnh in")
+  })
+
   it("have a tag for every single piece", async () => {
     const html = tagsHtml(order, await units())
     expect(html.match(/class="tag"/g)).toHaveLength(4)

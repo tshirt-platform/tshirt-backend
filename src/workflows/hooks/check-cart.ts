@@ -28,7 +28,7 @@ const discountsStillHold: Check = async (cart, container) => discountRefusal(con
 const notTooMany: Check = async (cart, container) =>
   cart.completed_at ? null : quantityRefusal(cart.items ?? [], (await loadGroup(container, "selling")).max_quantity)
 
-/** The browser builds the lines of a group, and one that cannot be read would leave the order without print jobs */
+/** The browser builds the lines of a group, and one that cannot be read would not be printed */
 const groupsAreWhole: Check = async (cart, container) =>
   cart.completed_at ? null : groupRefusal(cart.items ?? [], (await loadGroup(container, "selling")).max_group)
 

@@ -48,8 +48,8 @@ export function groupsOf(lines: GroupLine[]): Map<string, { members: GroupMember
 }
 
 /**
- * Why these lines cannot be made, or null. A single line without its design would leave the whole order without print
- * jobs, and two pieces in the same place of a group could be packed for the wrong person.
+ * Why these lines cannot be made, or null. A line without its design would not be printed, and two pieces in the same
+ * place of a group could be packed for the wrong person.
  */
 export function groupRefusal(lines: GroupLine[], most: number): Refused | null {
   const grouped = lines.filter((l) => l.metadata?.group !== undefined && l.metadata.group !== null)

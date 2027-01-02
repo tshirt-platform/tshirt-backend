@@ -28,6 +28,10 @@ export function piecesOf(order: BoardOrder, prints: Prints): Piece[] {
   })
 }
 
+/** Lines that were never given a print job, because they have no design. Those whose job was cancelled are left out on purpose */
+export const neverPrinted = (order: BoardOrder): BoardItem[] =>
+  order.items.filter((item) => item.quantity > 0 && !order.jobs.some((j) => j.order_item_id === item.id))
+
 /** Pieces of a group together, in their places; those ordered by themselves at the end */
 export function sections(pieces: Piece[]): { title: string; pieces: Piece[] }[] {
   const groups = new Map<string, Piece[]>()
@@ -75,6 +79,7 @@ const row = ({ item, sides }: Piece, i: number): string => `<tr>
 export function summaryHtml(order: BoardOrder, prints: Prints): string {
   const pieces = piecesOf(order, prints)
   const stop = order.status === "waiting_payment" ? "CHƯA NHẬN TIỀN" : order.status === "cancelled" ? "ĐƠN ĐÃ HUỶ" : ""
+  const missing = neverPrinted(order).map((i) => escapeHtml(`${i.title} ×${i.quantity}`)).join(", ")
   const body = sections(pieces).map(({ title, pieces: list }) => `<section><h2>${escapeHtml(title)} · ${count(list)} cái</h2>
 <div class="take"><b>Lấy phôi</b>${clothList(list).map((line) => `<div>${escapeHtml(line)}</div>`).join("")}</div>
 <table><thead><tr><th>Số</th><th>Hình</th><th>Của ai</th><th>Size</th><th>SL</th><th>Cỡ hình và vị trí</th><th>In</th><th>Ép</th><th>Gói</th></tr></thead>
@@ -82,6 +87,7 @@ export function summaryHtml(order: BoardOrder, prints: Prints): string {
   return `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><title>Bảng tổng đơn ${order.display_id}</title><style>${SHEET_CSS}</style></head><body><main>
 <header><h1>Đơn ${order.display_id} · ${count(pieces)} cái</h1><div>Đếm đủ ${count(pieces)} túi mới dán thùng</div></header>${stop ? `<div class="stop">${stop}</div>` : ""}
+${missing ? `<div class="stop">CHƯA ĐỦ ĐƠN: ${missing} không có lệnh in. Hỏi khách trước khi giao</div>` : ""}
 ${body}</main></body></html>
 `
 }
