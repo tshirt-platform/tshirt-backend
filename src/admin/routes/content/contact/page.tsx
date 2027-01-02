@@ -45,6 +45,6 @@ const ContactPage = () => {
   )
 }
 
-export const config = defineRouteConfig({ label: "Liên hệ", rank: 3 })
+export const config = defineRouteConfig({ label: "Liên hệ", rank: 4 })
 
 export default ContactPage

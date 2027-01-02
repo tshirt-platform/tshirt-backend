@@ -28,7 +28,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   const result = await applyCode(req.scope, req.params.id, body.data.code)
   if ("code" in result) res.json({ code: result.code })
   else if ("closed" in result) refuse(res, 409, result.closed)
-  else refuse(res, 400, { code: `discount_${result.problem}`, message: result.message })
+  else refuse(res, 400, { code: `discount_${result.problem}`, message: result.message, ...(result.values && { values: result.values }) })
 }
 
 export async function DELETE(req: MedusaRequest, res: MedusaResponse): Promise<void> {

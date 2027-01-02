@@ -3,7 +3,8 @@ import PromotionModule from "@medusajs/medusa/promotion"
 import { lockByName, type Shared } from "../../lib/advisory-lock"
 import { withTierFirst, type DiscountContext } from "../../lib/discounts/compute"
 import { codesOf, type Terms } from "../../lib/discounts/terms"
-import { COUNT, tierChange, tierPromotions, tiersFrom, TIER_CODES, type QuantityTiers } from "../../lib/discounts/tiers"
+import { countGoods, GOODS, minimumOf } from "../../lib/discounts/minimum"
+import { COUNT, tierChange, tierPromotions, tiersFrom, isTierCode, TIER_CODES, type QuantityTiers } from "../../lib/discounts/tiers"
 import { hasNoDecimals, wholeAmounts } from "../../lib/discounts/whole-amounts"
 
 type Base = InstanceType<typeof PromotionModule.service>
@@ -55,7 +56,22 @@ class ShopPromotionService extends PromotionModule.service {
 
   /** What a code is worth by itself, to tell a customer why it did not count beside the discount by quantity */
   async computeAlone(code: string, context: Compute[1]) {
-    return super.computeActions([code], { ...context, [COUNT]: 0 } as Compute[1])
+    return super.computeActions([code], { ...context, ...countGoods(context.items), [COUNT]: 0 } as Compute[1])
+  }
+
+  /** Medusa's dashboard neither shows nor touches this rule, so the widget on a promotion edits it through here */
+  async readMinimum(id: string): Promise<{ minimum: number | null } | null> {
+    const [found] = await this.listPromotions({ id: [id] }, { relations: ["rules", "rules.values"], take: 1 })
+    return found ? { minimum: isTierCode(found.code) && found.is_automatic ? null : minimumOf(found.rules) } : null
+  }
+
+  @InjectTransactionManager()
+  async saveMinimum(id: string, minimum: number, @MedusaContext() shared: Shared = {}): Promise<void> {
+    await lockByName(shared, `promotion-minimum-${id}`)
+    const [found] = await this.listPromotions({ id: [id] }, { relations: ["rules", "rules.values"], take: 1 }, shared)
+    const old = (found?.rules ?? []).filter((r) => r.attribute === GOODS).map((r) => r.id)
+    if (old.length > 0) await this.removePromotionRules(id, old, shared)
+    if (minimum > 0) await this.addPromotionRules(id, [{ attribute: GOODS, operator: "gte", values: [String(minimum)] }], shared)
   }
 
   /** The promotions themselves are the setting, so what the page shows and what customers get cannot differ */

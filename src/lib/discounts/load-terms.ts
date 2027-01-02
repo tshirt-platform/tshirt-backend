@@ -5,7 +5,7 @@ import { promotions, type Scope } from "./cart"
 import { codeRow, termOf, tiersAt, type PromotionRow, type TermPromotion, type Terms } from "./terms"
 import { isTierCode, TIER_CODES } from "./tiers"
 
-interface Held { adjustments?: ({ code?: string | null; promotion_id?: string | null } | null)[] | null }
+interface Held { adjustments?: ({ code?: string | null; promotion_id?: string | null; amount?: unknown } | null)[] | null }
 
 export interface TermsOrder {
   id: string
@@ -17,6 +17,7 @@ export interface TermsOrder {
 
 export const TERMS_FIELDS = [
   "id", "created_at", "promotions.id", "promotions.code",
+  "items.adjustments.amount", "shipping_methods.adjustments.amount",
   "items.adjustments.code", "items.adjustments.promotion_id", "shipping_methods.adjustments.code", "shipping_methods.adjustments.promotion_id",
 ]
 
@@ -36,8 +37,17 @@ const gone = (code: string): Refused => ({
   message: `Không tính lại được giảm giá của đơn: mã ${code} không còn trong hệ thống. Hãy huỷ thay đổi này, hoặc huỷ đơn và đặt lại.`,
 })
 
+const heldBy = (order: TermsOrder) => [...(order.items ?? []), ...(order.shipping_methods ?? [])].flatMap((l) => l?.adjustments ?? [])
+
+/** What each code of an order takes off, which is what Medusa counts as its use */
+export function usesOf(order: TermsOrder): Record<string, number> {
+  const uses: Record<string, number> = {}
+  for (const a of heldBy(order)) if (a?.code && !isTierCode(a.code)) uses[a.code] = (uses[a.code] ?? 0) + Number(a.amount ?? 0)
+  return uses
+}
+
 async function build(scope: Scope, order: TermsOrder, at: Date): Promise<Terms | { refused: Refused }> {
-  const held = [...(order.items ?? []), ...(order.shipping_methods ?? [])].flatMap((l) => l?.adjustments ?? [])
+  const held = heldBy(order)
   const codes = new Set([...held, ...(order.promotions ?? [])].flatMap((a) => a?.code ?? []))
   const linked = new Set([...held.map((a) => a?.promotion_id), ...(order.promotions ?? []).map((p) => p?.id)].flatMap((id) => id ?? []))
 
@@ -54,6 +64,7 @@ async function build(scope: Scope, order: TermsOrder, at: Date): Promise<Terms |
   return {
     combine: !tiers.some((t) => t.metadata?.combine === false),
     promotions: [...tiers.flatMap((t) => termOf(t) ?? []), ...found],
+    uses: usesOf(order),
   }
 }
 

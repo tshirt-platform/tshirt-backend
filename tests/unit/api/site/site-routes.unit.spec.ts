@@ -29,7 +29,7 @@ beforeEach(() => {
 describe("/store/site and /store/pages/:slug", () => {
   it("answers the defaults for a shop that saved nothing", async () => {
     const { body } = await run(GET_SITE, {})
-    expect(body.site).toEqual({ ...SITE_DEFAULTS, delivery: SITE_DEFAULTS.delivery.promised, texts: {}, pages: [] })
+    expect(body.site).toEqual({ ...SITE_DEFAULTS, announcement: null, delivery: SITE_DEFAULTS.delivery.promised, texts: {}, pages: [] })
     expect(listInOrder).toHaveBeenCalledWith({ published: true })
   })
 

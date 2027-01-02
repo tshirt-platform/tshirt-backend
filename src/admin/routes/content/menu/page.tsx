@@ -25,6 +25,6 @@ const MenuPage = () => {
   )
 }
 
-export const config = defineRouteConfig({ label: "Menu", rank: 4 })
+export const config = defineRouteConfig({ label: "Menu", rank: 5 })
 
 export default MenuPage

@@ -38,6 +38,7 @@ export const PROBLEM = {
   shipping: "Mã này giảm phí vận chuyển. Hãy nhập ở bước thanh toán, sau khi chọn cách giao hàng.",
   email: "Mỗi khách chỉ dùng mã này được một số lần. Hãy điền email ở bước thanh toán rồi nhập lại mã.",
   not_met: "Đơn hàng chưa đủ điều kiện dùng mã này.",
+  minimum: "Đơn hàng chưa đủ số tiền tối thiểu để dùng mã này.",
   better: "Giỏ hàng đang được giảm theo số lượng nhiều hơn mã này. Cửa hàng chỉ tính một mức giảm có lợi hơn cho bạn.",
 } as const
 export type Problem = keyof typeof PROBLEM

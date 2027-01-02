@@ -1,4 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
+import { giveBackSoon } from "../discounts/give-back"
 import { emailLog, loadEmails, type Scope } from "./deps"
 import { dueEmails, remindUntil } from "./due"
 import { loadSnapshot } from "./order"
@@ -22,7 +23,8 @@ export async function noteOrder(scope: Scope, orderId: string, loaded?: Awaited<
 
 /**
  * For callers in the middle of something more important: never throws, and never waits for a mail server. What
- * goes wrong here is found again by the job that looks through changed orders.
+ * goes wrong here is found again by the job that looks through changed orders. A cancelled order also gives the use of
+ * its code back here, whether emails are on or not.
  */
 export async function orderChanged(scope: Scope, orderId: string): Promise<void> {
   // Not the container's logger: an error in here would end the whole server, as nobody waits for this promise
@@ -32,6 +34,7 @@ export async function orderChanged(scope: Scope, orderId: string): Promise<void>
   } catch (e) {
     later(e)
   }
+  await giveBackSoon(scope, orderId)
 }
 
 const CHANGED = `

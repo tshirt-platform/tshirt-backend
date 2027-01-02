@@ -32,7 +32,12 @@ const promotionSchema = z.object({
   }),
 })
 
-const termsSchema = z.object({ combine: z.boolean(), promotions: z.array(promotionSchema) })
+const termsSchema = z.object({
+  combine: z.boolean(),
+  promotions: z.array(promotionSchema),
+  /** What each code took off when it was counted as used. Orders from before this was noted lack it */
+  uses: z.record(z.string(), z.number()).optional(),
+})
 
 export type TermPromotion = z.infer<typeof promotionSchema>
 export type Terms = z.infer<typeof termsSchema>

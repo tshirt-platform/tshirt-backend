@@ -40,6 +40,10 @@ export const color = (label: string) =>
   z.string({ required_error: `Thiếu ${label}.`, invalid_type_error: `${label} không hợp lệ.` })
     .regex(/^#[0-9a-f]{6}$/i, `Mã của ${label} phải có dạng #rrggbb.`).transform((v) => v.toLowerCase())
 
+/** A moment in time, or none */
+export const moment = (label: string) =>
+  z.string({ invalid_type_error: `${label} không hợp lệ.` }).datetime({ offset: true, message: `${label} không hợp lệ.` }).transform((v) => new Date(v).toISOString()).nullable()
+
 export const whole = (label: string, min: number, max: number) => {
   const error = `${label} phải là số nguyên từ ${min} đến ${max}.`
   return z.number({ required_error: error, invalid_type_error: error }).int(error).min(min, error).max(max, error)

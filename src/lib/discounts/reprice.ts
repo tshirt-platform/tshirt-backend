@@ -6,6 +6,7 @@ import type { Adjustment } from "./compute"
 import {
   keptLines, keptPieces, lineAdjustments, sameAdjustments, type EditedLine, type HeldAdjustment,
 } from "./edited-lines"
+import { GOODS, countGoods } from "./minimum"
 import { termsOfOrder, TERMS_FIELDS, type TermsOrder } from "./load-terms"
 import { codesOf, type Terms } from "./terms"
 import { isTierCode, tierFrom } from "./tiers"
@@ -50,6 +51,13 @@ function earned(order: Order, kept: number, edit: boolean): number {
   return edit && kept < keptPieces(order.items) ? 0 : Math.max(0, ...froms)
 }
 
+/** Whether the order still has the smallest amount its code asked for, by the same rule: only taking goods away can lose it */
+function goodsOf(order: Order, kept: EditedLine[], edit: boolean): Record<string, number> {
+  // The order as it was read has no subtotals, so the two are compared by their prices
+  const worth = (lines: EditedLine[]) => lines.reduce((n, l) => n + Number(l.unit_price ?? 0) * Number(l.quantity ?? 0), 0)
+  return edit && worth(kept) < worth(keptLines(order.items)) ? countGoods(kept) : { [GOODS]: Number.MAX_SAFE_INTEGER }
+}
+
 function unknownCode(order: Order, terms: Terms): Refused | null {
   const known = codesOf(terms)
   const held = [...order.items, ...order.shipping_methods].flatMap((l) => l.adjustments ?? []).map((a) => a.code)
@@ -62,7 +70,7 @@ async function wantedFor(scope: Scope, order: Order, preview: Preview, terms: Te
   const kept = await withProducts(scope, keptLines(preview.items))
   // The way back and the delivery of an exchange are new costs the code never covered
   const shipping = edit ? preview.shipping_methods.map((m) => ({ ...m, adjustments: undefined })) : []
-  const context = { currency_code: order.currency_code, items: kept, shipping_methods: shipping }
+  const context = { currency_code: order.currency_code, items: kept, shipping_methods: shipping, ...goodsOf(order, kept, edit) }
   const service = promotions(scope)
   const actions = (await service.computePlaced(
     terms, context as unknown as Parameters<typeof service.computePlaced>[1], earned(order, keptPieces(preview.items), edit)

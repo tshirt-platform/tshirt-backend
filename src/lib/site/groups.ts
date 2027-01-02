@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { designSchema } from "./design"
-import { color, flag, maybeHttps, picture, siteHref, whole, words } from "./fields"
+import { color, flag, maybeHref, maybeHttps, moment, picture, siteHref, whole, words } from "./fields"
 import { HEADING_FONTS } from "./fonts"
 import { MAX_FOOTER, MAX_HEADER } from "./limits"
 import { sectionsSchema } from "./sections"
@@ -27,6 +27,15 @@ export const GROUPS = {
   }),
   seo: z.object({ title: words("tiêu đề trên Google", 120, { required: true }), description: words("mô tả trên Google", 300) }),
   status: z.object({ open: flag("mở bán"), notice: words("lời nhắn cho khách", 300, { lines: true }) }),
+  /** The bar above every page */
+  announcement: z
+    .object({
+      on: flag("băng báo"), text: words("chữ trên băng", 160), link_label: words("chữ của link", 40), link_href: maybeHref("link"),
+      starts_at: moment("Ngày bắt đầu"), ends_at: moment("Ngày kết thúc"),
+    })
+    .refine((a) => !a.on || a.text !== "", "Hãy viết chữ trên băng trước khi bật.")
+    .refine((a) => (a.link_label === "") === (a.link_href === ""), "Link cần cả chữ lẫn nơi dẫn tới. Để trống cả hai nếu không cần link.")
+    .refine((a) => !a.starts_at || !a.ends_at || Date.parse(a.starts_at) < Date.parse(a.ends_at), "Ngày kết thúc phải sau ngày bắt đầu."),
   delivery: z.object({
     promised: z
       .object({ min_days: whole("Số ngày giao sớm nhất", 0, 60), max_days: whole("Số ngày giao muộn nhất", 0, 60) })

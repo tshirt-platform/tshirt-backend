@@ -4,6 +4,7 @@ import type { ContentPageRow } from "../../modules/content-page/service"
 import { SHOP_SETTINGS_MODULE } from "../../modules/shop-settings"
 import type ShopSettingsService from "../../modules/shop-settings/service"
 import type { Scope } from "../transfer/deps"
+import { announcementForStore } from "./announcement"
 import { SITE_DEFAULTS } from "./defaults"
 import { GROUP_NAMES, GROUPS, type GroupName, type SiteGroups } from "./groups"
 
@@ -54,6 +55,7 @@ export async function loadGroup<G extends GroupName>(scope: Scope, group: G): Pr
 export const siteForStore = ({ groups, texts }: Site, pages: Pick<ContentPageRow, "slug" | "title" | "in_footer">[]) => ({
   brand: groups.brand,
   status: groups.status,
+  announcement: announcementForStore(groups.announcement),
   contact: groups.contact,
   seo: groups.seo,
   menus: groups.menus,

@@ -24,6 +24,6 @@ const DesignPage = () => {
   )
 }
 
-export const config = defineRouteConfig({ label: "Trình thiết kế", rank: 6 })
+export const config = defineRouteConfig({ label: "Trình thiết kế", rank: 7 })
 
 export default DesignPage
