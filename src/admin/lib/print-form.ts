@@ -125,7 +125,8 @@ export function formError(c: PrintConfigMeta): string | null {
   if (sizes.some((s) => s === "") || new Set(sizes).size !== sizes.length) return "Tên size không được trống hoặc trùng"
   if (!hasMeasurements(c)) return "Số đo phải lớn hơn 0"
   if (!(c.neck_drop_front_cm >= 0 && c.neck_drop_back_cm >= 0)) return "Độ sâu cổ áo phải từ 0 trở lên"
-  if (new Set(c.colors.map((x) => x.name.trim().toLowerCase())).size !== c.colors.length) return "Tên màu không được trống hoặc trùng"
+  if (c.colors.some((x) => x.name.trim() === "")) return "Có màu chưa đặt tên. Xem phần Màu vải."
+  if (new Set(c.colors.map((x) => x.name.trim().toLowerCase())).size !== c.colors.length) return "Có hai màu trùng tên. Xem phần Màu vải."
   const blank = c.colors.filter((x) => !isHex(x.hex)).map((x) => x.name.trim())
   if (blank.length > 0) return `Chưa có mã màu (dạng #RRGGBB) cho: ${blank.join(", ")}. Xem phần Màu vải.`
   const setup = currentSetup(c)

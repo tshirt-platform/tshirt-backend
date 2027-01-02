@@ -1,7 +1,8 @@
 import { Badge, Button, Input, Switch } from "@medusajs/ui"
 import type { GarmentColor } from "@tshirt-platform/shared"
-import { isHex, isSold, missingColors, shaded } from "../../lib/fabric-colors"
+import { isSold, missingColors } from "../../lib/fabric-colors"
 import { MissingColors } from "./MissingColors"
+import { ShadeField } from "./ShadeField"
 
 type Props = {
   colors: GarmentColor[]
@@ -41,16 +42,7 @@ export function ColorsEditor({ colors, sold, onChange }: Props) {
                   </div>
                 </td>
                 <td className="pb-2 pr-2">
-                  <div className="flex items-center gap-x-2">
-                    <input
-                      type="color"
-                      aria-label={`Màu ${c.name}`}
-                      value={isHex(c.hex) ? c.hex : "#000000"}
-                      onChange={(e) => update(i, shaded(c, e.target.value.toUpperCase()))}
-                      className="size-8 cursor-pointer rounded border"
-                    />
-                    <Input size="small" className="w-24" aria-label={`Mã màu ${c.name}`} placeholder="#RRGGBB" aria-invalid={!isHex(c.hex)} value={c.hex} onChange={(e) => update(i, shaded(c, e.target.value))} />
-                  </div>
+                  <ShadeField color={c} onChange={(color) => update(i, color)} />
                 </td>
                 <td className="pb-2 pr-2">
                   <Switch checked={c.is_dark} onCheckedChange={(v) => update(i, { is_dark: v })} />

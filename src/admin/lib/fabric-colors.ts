@@ -23,15 +23,24 @@ export const isSold = (sold: string[] | null, name: string): boolean => sold ===
 /** A row for a colour. Only the usual ones have a shade already: one we do not know is left for the shop to choose */
 export const rowFor = (name: string): GarmentColor => {
   const usual = DEFAULT_GARMENT_COLORS.find((c) => key(c.name) === key(name))
-  return usual ? { ...usual, name } : { name, hex: "", is_dark: false, needs_underbase: true }
+  return usual ? { ...usual, name: name.trim() } : { name: name.trim(), hex: "", is_dark: false, needs_underbase: true }
 }
 
 const HEX = /^#[0-9a-f]{6}$/i
 export const isHex = (hex: string): boolean => HEX.test(hex)
 
-/** The first shade of a row also says whether the cloth is dark and wants white under the ink. Later ones leave that alone */
-export function shaded(color: GarmentColor, hex: string): GarmentColor {
-  if (isHex(color.hex) || !isHex(hex)) return { ...color, hex }
+/** What a shade says about the cloth: whether it is dark, and whether ink needs white under it */
+function clothOf(hex: string): Pick<GarmentColor, "is_dark" | "needs_underbase"> {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-  return { ...color, hex, is_dark: 0.299 * r + 0.587 * g + 0.114 * b < 128, needs_underbase: Math.min(r, g, b) < 0xee }
+  return { is_dark: 0.299 * r + 0.587 * g + 0.114 * b < 128, needs_underbase: Math.min(r, g, b) < 0xee }
+}
+
+/**
+ * The row in another shade. `start` is the row as it was when the edit began: dragging through a palette and typing both
+ * pass many shades. What the cloth is like follows along, unless the shop had said otherwise for the shade it started from.
+ */
+export function shaded(start: GarmentColor, color: GarmentColor, hex: string): GarmentColor {
+  const usual = isHex(start.hex) ? clothOf(start.hex) : null
+  const follows = !usual || (usual.is_dark === start.is_dark && usual.needs_underbase === start.needs_underbase)
+  return { ...color, hex, ...(follows && isHex(hex) ? clothOf(hex) : {}) }
 }
