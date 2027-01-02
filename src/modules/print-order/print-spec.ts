@@ -1,4 +1,5 @@
 import {
+  parseGroupMember,
   PRINT_METHODS,
   type DesignSide,
   type PrintFile,
@@ -7,7 +8,6 @@ import {
   type ShirtType,
 } from "@tshirt-platform/shared"
 import type { Hold } from "../../lib/print-board/move"
-import { parseGroupMember } from "@tshirt-platform/shared"
 import { proofFileName } from "./file-names"
 import { inkPosition, offSlot, type InkPosition } from "./placement"
 import type { Place } from "./together"

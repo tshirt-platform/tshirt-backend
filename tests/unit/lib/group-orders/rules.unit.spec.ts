@@ -14,6 +14,14 @@ describe("a group that may be ordered", () => {
     expect(groupRefusal([{ id: "x", metadata: { group: { id: "g", kind: "names", no: 1 } } }], 50)?.code).toBe("group_broken")
   })
 
+  it("has something to print for every name, and one picture for a side", () => {
+    expect(groupRefusal([line(1, { kind: "names" })], 50)?.code).toBe("group_broken")
+    expect(groupRefusal([line(1, { kind: "names", print_number: "07" })], 50)).toBeNull()
+    const twice = line(1)
+    const design = (twice.metadata?.designs as object[])[0]
+    expect(groupRefusal([{ ...twice, metadata: { ...twice.metadata, designs: [design, design] } }], 50)?.code).toBe("group_broken")
+  })
+
   it("is not larger than the shop allows, unless it is one design in many sizes", () => {
     expect(groupRefusal([line(1, {}, 2), line(2)], 2)).toMatchObject({ code: "group_too_large", values: { most: 2 } })
     expect(groupRefusal([line(1, { kind: "sizes" }, 60)], 50)).toBeNull()

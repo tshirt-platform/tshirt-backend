@@ -41,6 +41,12 @@ export function groupRefusal(lines: GroupLine[], most: number): Refused | null {
   } catch {
     return BROKEN
   }
+  for (const { metadata } of grouped) {
+    const sides = (metadata?.designs as { side?: unknown }[] | undefined)?.map((d) => d.side) ?? []
+    if (new Set(sides).size < sides.length) return BROKEN
+    const member = parseGroupMember(metadata?.group)
+    if (member?.kind === "names" && !member.print_name && !member.print_number) return BROKEN
+  }
   for (const { members, pieces } of groupsOf(grouped).values()) {
     if (new Set(members.map((m) => m.no)).size < members.length || new Set(members.map((m) => m.kind)).size > 1) return BROKEN
     // One design in many sizes is one set of files, however many are ordered

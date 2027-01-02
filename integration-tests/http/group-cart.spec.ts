@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
+import { promotions } from "../../src/lib/discounts/cart"
 import { adminHeaders, PRICE, seedShop, type Shop } from "../../tests/helpers/order-shop"
 
 jest.setTimeout(180_000)
@@ -77,6 +78,25 @@ medusaIntegrationTestRunner({
         const named = (no: number, name: string) => item(no, undefined, { kind: "names", print_name: name })
         await put([named(1, "AN"), named(2, "BÌNH")])
         expect((await lines()).map((l) => l.unit_price)).toEqual([PRICE + 10_000, PRICE + 10_000])
+      })
+
+      it("keeps the customer's code when the only group is replaced", async () => {
+        await promotions(container).createPromotions({
+          code: "SALE10", type: "standard", status: "active",
+          application_method: { type: "percentage", value: 10, target_type: "order", allocation: "across", currency_code: "vnd" },
+        } as never)
+        await put([item(1)])
+        expect((await answer(api.post(`/store/carts/${cart}/discount-code`, { code: "SALE10" }, store))).status).toBe(200)
+        expect((await put([item(1), item(2)])).status).toBe(200)
+        const { data } = await api.get(`/store/carts/${cart}?fields=discount_total,item_total,promotions.code`, store)
+        expect(data.cart.promotions).toMatchObject([{ code: "SALE10" }])
+        expect(data.cart.discount_total).toBe(2 * PRICE * 0.1)
+      })
+
+      it("is there once when it is sent twice at the same time", async () => {
+        const both = await Promise.all([put([item(1), item(2)]), put([item(1), item(2)])])
+        expect(both.map((r) => r.status)).toEqual([200, 200])
+        expect((await lines()).map((l) => [l.metadata?.group?.no, l.quantity]).sort()).toEqual([[1, 1], [2, 1]])
       })
 
       it("leaves the group as it was when a new one is refused", async () => {

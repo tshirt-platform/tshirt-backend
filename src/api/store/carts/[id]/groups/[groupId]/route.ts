@@ -20,12 +20,9 @@ const bodySchema = z.object({
 
 const CLOSED: Refused = { code: "cart_closed", message: "Giỏ hàng này không còn mở. Hãy tải lại trang." }
 
-/** The lines of a group in an open cart; null when the cart is gone or was ordered */
-async function linesOf(req: MedusaRequest, cartId: string, groupId: string): Promise<string[] | null> {
+async function isOpen(req: MedusaRequest, cartId: string): Promise<boolean> {
   const [cart] = await req.scope.resolve(Modules.CART).listCarts({ id: cartId }, { select: ["id", "completed_at"], take: 1 })
-  if (!cart || cart.completed_at) return null
-  const lines = await req.scope.resolve(Modules.CART).listLineItems({ cart_id: cartId }, { select: ["id", "metadata"], take: null })
-  return lines.filter((l) => parseGroupMember(l.metadata?.group)?.id === groupId).map((l) => l.id)
+  return cart !== undefined && !cart.completed_at
 }
 
 /** Puts a whole group into the cart, in place of what it had there. Prices and fees are worked out here, never sent */
@@ -42,16 +39,14 @@ export async function PUT(req: MedusaRequest, res: MedusaResponse): Promise<void
   const refusal = groupRefusal(items, (await loadGroup(req.scope, "selling")).max_group)
   if (refusal) return refuse(res, 400, refusal)
 
-  const remove = await linesOf(req, id, groupId)
-  if (!remove) return refuse(res, 409, CLOSED)
-  await replaceCartGroupWorkflow(req.scope).run({ input: { cart_id: id, remove, items } })
+  if (!(await isOpen(req, id))) return refuse(res, 409, CLOSED)
+  await replaceCartGroupWorkflow(req.scope).run({ input: { cart_id: id, group_id: groupId, items } })
   res.json({ id: groupId })
 }
 
 export async function DELETE(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const { id, groupId } = req.params
-  const remove = await linesOf(req, id, groupId)
-  if (!remove) return refuse(res, 409, CLOSED)
-  if (remove.length > 0) await replaceCartGroupWorkflow(req.scope).run({ input: { cart_id: id, remove, items: [] } })
+  if (!(await isOpen(req, id))) return refuse(res, 409, CLOSED)
+  await replaceCartGroupWorkflow(req.scope).run({ input: { cart_id: id, group_id: groupId, items: [] } })
   res.json({ id: groupId, deleted: true })
 }

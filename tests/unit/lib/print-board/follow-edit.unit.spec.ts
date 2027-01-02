@@ -21,6 +21,18 @@ describe("print jobs of an order that was edited", () => {
     expect(changesAfterEdit([job("sent", "shipped"), job("off", "cancelled")], new Map())).toEqual([])
   })
 
+  it("lose the note when a later edit brings the pieces back", () => {
+    const [change] = changesAfterEdit([job("busy", "processing", 2, "Gấp")], new Map([["i-busy", 1]]))
+    expect(changesAfterEdit([job("busy", "processing", 2, change.data.notes)], new Map([["i-busy", 2]]))).toEqual([{ ids: ["busy"], data: { notes: "Gấp" } }])
+  })
+
+  it("do not all go while something else is in the order: that would cancel the order", () => {
+    const [change, ...more] = changesAfterEdit([job("gone", "pending")], new Map([["i-new", 1]]))
+    expect(change.data).toEqual({ notes: expect.stringContaining("chưa có thiết kế") })
+    expect(more).toEqual([])
+    expect(changesAfterEdit([job("gone", "pending")], new Map())).toEqual([{ ids: ["gone"], data: { status: "cancelled" } }])
+  })
+
   it("leave jobs alone that know no line", () => {
     expect(changesAfterEdit([{ ...job("old", "pending"), order_item_id: null }], new Map())).toEqual([])
   })
