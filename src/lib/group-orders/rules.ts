@@ -4,6 +4,8 @@ import { extractDesignItems } from "../../workflows/steps/extract-design-data"
 
 export interface GroupLine {
   id?: string
+  title?: string | null
+  product_title?: string | null
   quantity?: unknown
   metadata?: Record<string, unknown> | null
 }
@@ -16,6 +18,22 @@ const tooLarge = (most: number): Refused => ({
 const needsDeposit = (from: number): Refused => ({
   code: "group_needs_deposit", message: `Nhóm từ ${from} cái trở lên phải chuyển khoản hoặc đặt cọc trước. Hãy chọn cách thanh toán khác.`, values: { from },
 })
+
+const withoutDesign = (title: string): Refused => ({
+  code: "design_missing", message: `“${title}” chưa có thiết kế. Hãy bỏ món này khỏi giỏ rồi thiết kế lại.`, values: { title },
+})
+
+/** Why these lines cannot be printed, in a group or not: every product of the shop is sold with a design on it */
+export function designRefusal(lines: GroupLine[]): Refused | null {
+  for (const { id = "", metadata, title, product_title } of lines) {
+    try {
+      extractDesignItems({ id: "", items: [{ id, metadata }] })
+    } catch {
+      return withoutDesign(product_title || title || "Món trong giỏ")
+    }
+  }
+  return null
+}
 
 /** The pieces of every group among these lines */
 export function groupsOf(lines: GroupLine[]): Map<string, { members: GroupMember[]; pieces: number }> {

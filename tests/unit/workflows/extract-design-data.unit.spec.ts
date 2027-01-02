@@ -1,4 +1,4 @@
-import { extractDesignItems } from "../../../src/workflows/steps/extract-design-data"
+import { extractDesignItems, printableItems } from "../../../src/workflows/steps/extract-design-data"
 
 const garment = {
   size: "L",
@@ -149,5 +149,28 @@ describe("extractDesignItems", () => {
       items: [{ id: "i", quantity: 0, metadata: { designs: [design("front")] } }],
     })
     expect(r.items[0].quantity).toBe(1)
+  })
+})
+
+describe("printableItems", () => {
+  const good = { id: "item_1", metadata: { designs: [design("front"), design("back")] } }
+
+  it("prints the rest of an order that has an item without a design, and tells the shop", () => {
+    const { items, missing } = printableItems({ id: "o", items: [good, { id: "item_2", product_title: "Polo", metadata: {} }] })
+    expect(items.map((i) => [i.order_item_id, i.side])).toEqual([["item_1", "front"], ["item_1", "back"]])
+    expect(missing).toEqual(["Polo"])
+    expect(items.every((i) => i.notes?.includes("Polo"))).toBe(true)
+  })
+
+  it("leaves out a whole item when one of its sides cannot be read", () => {
+    const half = { id: "item_2", metadata: { designs: [design("front"), { side: "back" }] } }
+    const { items, missing } = printableItems({ id: "o", items: [good, half] })
+    expect(items.every((i) => i.order_item_id === "item_1")).toBe(true)
+    expect(missing).toEqual(["item_2"])
+  })
+
+  it("writes no note on an order without a fault, and fails when nothing can be printed", () => {
+    expect(printableItems({ id: "o", items: [good] }).items[0]).not.toHaveProperty("notes")
+    expect(() => printableItems({ id: "o", items: [{ id: "item_1", metadata: null }] })).toThrow("Missing design metadata on order item item_1")
   })
 })

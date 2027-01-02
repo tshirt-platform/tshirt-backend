@@ -1,4 +1,4 @@
-import { depositRefusal, groupRefusal, type GroupLine } from "../../../../src/lib/group-orders/rules"
+import { depositRefusal, designRefusal, groupRefusal, type GroupLine } from "../../../../src/lib/group-orders/rules"
 
 const line = (no: number, more: object = {}, quantity = 1): GroupLine => ({
   id: `l${no}`, quantity,
@@ -25,6 +25,16 @@ describe("a group that may be ordered", () => {
   it("is not larger than the shop allows, unless it is one design in many sizes", () => {
     expect(groupRefusal([line(1, {}, 2), line(2)], 2)).toMatchObject({ code: "group_too_large", values: { most: 2 } })
     expect(groupRefusal([line(1, { kind: "sizes" }, 60)], 50)).toBeNull()
+  })
+})
+
+describe("a line without a design", () => {
+  it("is refused by name, in a group or not", () => {
+    expect(designRefusal([line(1), { id: "x", product_title: "Polo", metadata: {} }])).toMatchObject({ code: "design_missing", values: { title: "Polo" } })
+    expect(designRefusal([{ id: "x", metadata: null }])?.code).toBe("design_missing")
+  })
+  it("is not seen in one saved before designs had sides", () => {
+    expect(designRefusal([line(1), { id: "old", metadata: { design_png_url: "p", design_json_url: "j" } }])).toBeNull()
   })
 })
 

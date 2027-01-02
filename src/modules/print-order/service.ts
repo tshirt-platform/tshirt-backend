@@ -31,6 +31,7 @@ export type CreatePrintJobData = {
   needs_underbase?: boolean
   placement?: PrintPlacement
   group?: GroupMember
+  notes?: string
   preview_url?: string
 }
 
