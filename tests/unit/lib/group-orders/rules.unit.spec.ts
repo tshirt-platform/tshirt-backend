@@ -29,7 +29,7 @@ describe("a group that may be ordered", () => {
 })
 
 describe("a line without a design", () => {
-  it("is refused by name, in a group or not", () => {
+  it("is refused by name", () => {
     expect(designRefusal([line(1), { id: "x", product_title: "Polo", metadata: {} }])).toMatchObject({ code: "design_missing", values: { title: "Polo" } })
     expect(designRefusal([{ id: "x", metadata: null }])?.code).toBe("design_missing")
   })

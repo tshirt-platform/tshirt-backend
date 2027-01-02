@@ -28,9 +28,14 @@ export function piecesOf(order: BoardOrder, prints: Prints): Piece[] {
   })
 }
 
-/** Lines that were never given a print job, because they have no design. Those whose job was cancelled are left out on purpose */
-export const neverPrinted = (order: BoardOrder): BoardItem[] =>
-  order.items.filter((item) => item.quantity > 0 && !order.jobs.some((j) => j.order_item_id === item.id))
+/**
+ * Lines that were never given a print job, because they have no design. Those whose job was cancelled are left out on
+ * purpose. Jobs from before lines were recorded could be of any line, so nothing can be said about such an order.
+ */
+export function neverPrinted(order: BoardOrder): BoardItem[] {
+  if (order.jobs.some((j) => j.order_item_id === null)) return []
+  return order.items.filter((item) => item.quantity > 0 && !order.jobs.some((j) => j.order_item_id === item.id))
+}
 
 /** Pieces of a group together, in their places; those ordered by themselves at the end */
 export function sections(pieces: Piece[]): { title: string; pieces: Piece[] }[] {

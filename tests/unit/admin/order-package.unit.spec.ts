@@ -66,6 +66,11 @@ describe("the sheets", () => {
     expect(html).toContain("CHƯA ĐỦ ĐƠN: Polo &lt;b&gt; ×2 không có lệnh in")
   })
 
+  it("say nothing is missing where old jobs do not tell which item they are of", async () => {
+    const old = { ...order, jobs: [{ ...job("j1", "alone"), order_item_id: null }] }
+    expect(summaryHtml(old, await units())).not.toContain("CHƯA ĐỦ ĐƠN")
+  })
+
   it("have a tag for every single piece", async () => {
     const html = tagsHtml(order, await units())
     expect(html.match(/class="tag"/g)).toHaveLength(4)
