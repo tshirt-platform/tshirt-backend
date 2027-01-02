@@ -22,12 +22,12 @@ import { methodName } from "../../lib/print-text"
 /** Something the form did by itself, with the way back */
 export type Notice = { place: "method" | "frames"; text: string; before: PrintConfigMeta }
 
-const SIZE_OPTION = /^(size|kích (thước|cỡ)|cỡ)$/i
+const SIZE_OPTION = /^(sizes?|kích (thước|cỡ)|cỡ)$/i
 
 /** The product's print configuration while it is being edited; nothing is stored before save() */
 export function usePrintForm(product: AdminProduct) {
   const stored = useMemo(() => parsePrintConfig(product.metadata?.print_config), [product.metadata])
-  const sizes = product.options?.find((o) => SIZE_OPTION.test(o.title))?.values?.map((v) => v.value) ?? []
+  const sizes = product.options?.find((o) => SIZE_OPTION.test(o.title.trim().normalize("NFC")))?.values?.map((v) => v.value) ?? []
   const sold = soldColors(product.options)
   const fresh = () => startConfig(stored, inferShirtType(product.handle), sizes, sold)
 
