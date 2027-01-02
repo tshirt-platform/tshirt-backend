@@ -13,6 +13,7 @@ import {
   type ShirtType,
 } from "@tshirt-platform/shared"
 import { saveProductPrintConfig } from "../../lib/api"
+import { soldColors } from "../../lib/fabric-colors"
 import {
   configToSave, copyPrint, currentSetup, formError, measurementKey, measurementsOf, startConfig, switchMethod, switchType, type Measurements,
 } from "../../lib/print-form"
@@ -27,7 +28,8 @@ const SIZE_OPTION = /^(size|kích (thước|cỡ)|cỡ)$/i
 export function usePrintForm(product: AdminProduct) {
   const stored = useMemo(() => parsePrintConfig(product.metadata?.print_config), [product.metadata])
   const sizes = product.options?.find((o) => SIZE_OPTION.test(o.title))?.values?.map((v) => v.value) ?? []
-  const fresh = () => startConfig(stored, inferShirtType(product.handle), sizes)
+  const sold = soldColors(product.options)
+  const fresh = () => startConfig(stored, inferShirtType(product.handle), sizes, sold)
 
   const [config, setConfig] = useState<PrintConfigMeta>(fresh)
   const [loaded, setLoaded] = useState(() => ({ stored, text: JSON.stringify(config) }))
@@ -117,7 +119,7 @@ export function usePrintForm(product: AdminProduct) {
   }
 
   return {
-    config, edit, notice, undo, saving, save, setType, setMethod, setFrames, patchSetup, suggest, copyFrom,
+    config, sold, edit, notice, undo, saving, save, setType, setMethod, setFrames, patchSetup, suggest, copyFrom,
     setup: currentSetup(config),
     error: formError(config),
     changed: JSON.stringify(config) !== saved,

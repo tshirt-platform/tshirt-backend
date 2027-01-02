@@ -21,7 +21,7 @@ export function InksCard({ inks, onChange }: { inks: Inks; onChange: (inks: Inks
   const ids = useRowIds(inks.length)
   const change = (at: number, part: Partial<Inks[number]>) => onChange(inks.map((ink, i) => (i === at ? { ...ink, ...part } : ink)))
   return (
-    <Card title="Màu mực" text="Các ô màu có sẵn cho chữ, viền, đổ khối và dải nền, theo thứ tự này. Khách vẫn tự chọn được màu khác. Bỏ một màu không làm đổi thiết kế đã lưu hay đơn đã đặt.">
+    <Card title="Màu chữ in lên áo" text="Các ô màu có sẵn cho chữ, viền, đổ khối và dải nền, theo thứ tự này. Khách vẫn tự chọn được màu khác. Đây không phải màu áo: màu áo đặt riêng ở từng sản phẩm, phần Cấu hình in, mục Màu vải. Bỏ một màu không làm đổi thiết kế đã lưu hay đơn đã đặt.">
       <ul className="flex flex-col gap-y-2">
         {inks.map((ink, i) => {
           const name = ink.name || `màu ${i + 1}`

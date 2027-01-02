@@ -12,7 +12,7 @@ const DesignPage = () => {
   const { draft, change, ...editing } = useGroups(GROUPS)
   const set = (part: Partial<SiteGroups["design"]>) => change("design", part)
   return (
-    <Shell title="Trình thiết kế" text="Màu mực và phông chữ khách dùng khi thiết kế, và chiếc áo trên trang chủ." editing={{ ...editing, ready: draft !== null }}>
+    <Shell title="Trình thiết kế" text="Màu chữ và phông chữ khách dùng khi thiết kế, và chiếc áo trên trang chủ." editing={{ ...editing, ready: draft !== null }}>
       {draft && (
         <>
           <InksCard inks={draft.design.inks} onChange={(inks) => set({ inks })} />

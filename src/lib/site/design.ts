@@ -3,7 +3,7 @@ import { TEMPLATE_FONTS } from "../design-templates/lines"
 import { color, flag, whole, words } from "./fields"
 import { MAX_HOME_COLORS, MAX_INKS } from "./limits"
 
-const ink = z.object({ name: words("tên màu mực", 30, { required: true }), hex: color("màu mực") })
+const ink = z.object({ name: words("tên màu chữ", 30, { required: true }), hex: color("màu chữ") })
 
 /** `id` is what templates and the store know a font by, and never changes. Customers read `name` */
 const font = z.object({
@@ -21,11 +21,11 @@ const once = (list: string[]) => new Set(list).size === list.length
 export const designSchema = z
   .object({
     inks: z
-      .array(ink, { required_error: "Thiếu danh sách màu mực.", invalid_type_error: "Danh sách màu mực không hợp lệ." })
-      .min(1, "Cần ít nhất một màu mực.")
-      .max(MAX_INKS, `Có tối đa ${MAX_INKS} màu mực.`)
-      .refine((list) => once(list.map((i) => i.hex)), "Có hai màu mực trùng mã màu.")
-      .refine((list) => once(list.map((i) => i.name.toLowerCase())), "Có hai màu mực trùng tên."),
+      .array(ink, { required_error: "Thiếu danh sách màu chữ.", invalid_type_error: "Danh sách màu chữ không hợp lệ." })
+      .min(1, "Cần ít nhất một màu chữ.")
+      .max(MAX_INKS, `Có tối đa ${MAX_INKS} màu chữ.`)
+      .refine((list) => once(list.map((i) => i.hex)), "Có hai màu chữ trùng mã màu.")
+      .refine((list) => once(list.map((i) => i.name.toLowerCase())), "Có hai màu chữ trùng tên."),
     fonts: z
       .array(font, { required_error: "Thiếu danh sách phông chữ.", invalid_type_error: "Danh sách phông chữ không hợp lệ." })
       .max(TEMPLATE_FONTS.length, "Có phông chữ bị lặp.")

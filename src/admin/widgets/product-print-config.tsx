@@ -67,7 +67,7 @@ const PrintConfigForm = ({ product }: { product: AdminProduct }) => {
       </Section>
 
       <Section title="Màu vải">
-        <ColorsEditor colors={config.colors} onChange={(colors) => edit((c) => ({ ...c, colors }))} />
+        <ColorsEditor colors={config.colors} sold={form.sold} onChange={(colors) => edit((c) => ({ ...c, colors }))} />
       </Section>
 
       <Section title="Ảnh mockup xem trước">
