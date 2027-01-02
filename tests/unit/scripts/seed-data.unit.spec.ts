@@ -1,6 +1,7 @@
 import { isValidMockupId } from "../../../src/api/admin/mockups/proxy"
 import {
   derivePrintArea,
+  groupSlot,
   parsePrintConfig,
   printSetupProblems,
   toGarmentMeasurements,
@@ -44,8 +45,8 @@ describe("Seed Data", () => {
   })
 
   describe("PRODUCTS", () => {
-    it("has 5 products", () => {
-      expect(PRODUCTS).toHaveLength(5)
+    it("has 7 products", () => {
+      expect(PRODUCTS).toHaveLength(7)
     })
 
     it("each product has required fields", () => {
@@ -69,7 +70,7 @@ describe("Seed Data", () => {
 
     it("has correct prices in VND", () => {
       const prices = PRODUCTS.map((p) => p.priceVnd)
-      expect(prices).toEqual([199000, 249000, 299000, 399000, 129000])
+      expect(prices).toEqual([199000, 249000, 149000, 169000, 299000, 399000, 129000])
     })
   })
 
@@ -160,17 +161,25 @@ describe("Seed Data", () => {
       }
     })
 
-    it("puts photos of people in T-shirts on T-shirts only", () => {
+    it("puts photos of adults in T-shirts on their T-shirts only", () => {
       for (const p of PRODUCTS) {
         const { mockups } = buildPrintConfig(p)
-        if (p.shirtType !== "tshirt") expect(mockups).toBeUndefined()
+        if (p.shirtType !== "tshirt" || p.kids) expect(mockups).toBeUndefined()
         else for (const id of [...mockups!.front!, ...mockups!.back!]) expect(isValidMockupId(id)).toBe(true)
       }
     })
 
+    it("prints the pictures of a family higher and smaller on a child's shirt", () => {
+      const slot = (handle: string) => groupSlot(toGarmentMeasurements(buildPrintConfig(PRODUCTS.find((p) => p.handle === handle)!)), "front")
+      expect(slot("tshirt-basic")?.top_mm).toBe(60)
+      expect(slot("tshirt-thieu-nhi")?.top_mm).toBe(50)
+      expect(slot("tshirt-be")?.top_mm).toBe(40)
+      expect(slot("tshirt-be")!.width_mm).toBeLessThan(slot("tshirt-thieu-nhi")!.width_mm)
+    })
+
     it("gives each garment type its own collar depth", () => {
       const depth = (i: number) => buildPrintConfig(PRODUCTS[i]).neck_drop_front_cm
-      const byType = PRODUCTS.map((p, i) => [p.shirtType, depth(i)])
+      const byType = PRODUCTS.flatMap((p, i) => (p.kids ? [] : [[p.shirtType, depth(i)]]))
       expect(new Set(byType.map(([, d]) => d)).size).toBe(4)
     })
   })

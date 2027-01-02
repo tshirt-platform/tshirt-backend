@@ -4,6 +4,7 @@ import { Button, Container, Heading, Text } from "@medusajs/ui"
 import { isFlatPanel } from "@tshirt-platform/shared"
 import { ColorsEditor } from "../components/print-config/ColorsEditor"
 import { FramesSection } from "../components/print-config/FramesSection"
+import { GroupSlotsSection } from "../components/print-config/GroupSlotsSection"
 import { MethodPicker } from "../components/print-config/MethodPicker"
 import { MockupsSection } from "../components/print-config/MockupsSection"
 import { QualityFields } from "../components/print-config/QualityFields"
@@ -64,6 +65,10 @@ const PrintConfigForm = ({ product }: { product: AdminProduct }) => {
 
       <Section title="Khung in">
         <FramesSection form={form} productId={product.id} />
+      </Section>
+
+      <Section title="Chỗ in khi đặt áo nhóm">
+        <GroupSlotsSection form={form} />
       </Section>
 
       <Section title="Màu vải">
