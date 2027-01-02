@@ -34,7 +34,15 @@ export const GROUPS = {
       .nullable(),
   }),
   /** What a customer may put in one line of the cart, and how much the product list shows at a time */
-  selling: z.object({ max_quantity: whole("Số lượng tối đa", 1, 10_000), per_page: whole("Số sản phẩm mỗi trang", 4, 60) }),
+  selling: z.object({
+    max_quantity: whole("Số lượng tối đa", 1, 10_000),
+    per_page: whole("Số sản phẩm mỗi trang", 4, 60),
+    second_side_fee: whole("Tiền in mặt thứ hai", 0, 10_000_000),
+    name_fee: whole("Tiền in tên và số", 0, 10_000_000),
+    max_group: whole("Số lượng tối đa của một nhóm", 2, 500),
+    // 0 lets every group pay on delivery
+    group_deposit_from: whole("Số lượng phải trả trước", 0, 10_000),
+  }),
   contact: z.object({
     phone: words("số điện thoại", 24).refine((v) => v === "" || PHONE.test(v), "Số điện thoại không hợp lệ."),
     email: words("email", 120).refine((v) => v === "" || /^[\w.+-]{1,64}@[\w-]+(\.[\w-]+)+$/.test(v), "Email không hợp lệ."),

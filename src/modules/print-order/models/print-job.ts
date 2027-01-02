@@ -16,6 +16,8 @@ const PrintJob = model.define("print_job", {
   supplier_color_code: model.text().nullable(),
   needs_underbase: model.boolean().nullable(),
   placement: model.json().nullable(),
+  // Which group of garments it belongs to and whose it is (GroupMember); null for a piece by itself
+  group: model.json().nullable(),
   design_png_url: model.text(),
   design_json_url: model.text(),
   preview_url: model.text().nullable(),

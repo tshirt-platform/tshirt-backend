@@ -7,8 +7,10 @@ import {
   type ShirtType,
 } from "@tshirt-platform/shared"
 import type { Hold } from "../../lib/print-board/move"
+import { parseGroupMember } from "@tshirt-platform/shared"
 import { proofFileName } from "./file-names"
-import { inkPosition } from "./placement"
+import { inkPosition, offSlot, type InkPosition } from "./placement"
+import type { Place } from "./together"
 import type { SharpenProblem } from "./drawn-pictures"
 import { isDark, type PlanJob, type PrintPlan } from "./print-plan"
 import { describeWarning, type SpecWarning, type WarningCode } from "./print-warnings"
@@ -27,6 +29,7 @@ export type JobForSpec = PlanJob & {
   design_json_url: string
   preview_url?: string | null
   notes?: string | null
+  group?: unknown
 }
 
 export type SpecPrint = {
@@ -63,6 +66,8 @@ export type PrintSpec = {
   spec_version: string
   order_no: string
   item_no: number
+  /** Whose piece it is, when it was ordered as part of a group */
+  group: Place["group"]
   job_id: string
   garment: {
     title: string | null
@@ -81,7 +86,7 @@ export type PrintSpec = {
 
 export type SpecInput = {
   orderNo: string
-  itemNo: number
+  place: Place
   title: string | null
   job: JobForSpec
   plan: PrintPlan
@@ -96,7 +101,7 @@ export type SpecInput = {
   hasProof: boolean
 }
 
-function collectWarnings({ job, plan, report, refused, problems, hold, hasProof }: SpecInput): SpecWarning[] {
+function collectWarnings({ job, plan, report, refused, problems, hold, hasProof }: SpecInput, ink: InkPosition | null): SpecWarning[] {
   const found = new Map<WarningCode, number | null>()
   const add = (code: WarningCode, when: boolean, value: number | null = null) => {
     if (when && !found.has(code)) found.set(code, value)
@@ -113,6 +118,9 @@ function collectWarnings({ job, plan, report, refused, problems, hold, hasProof 
   for (const problem of problems ?? []) add(problem, !empty)
   // Asked for here too, since the render service may not have looked at the file
   add("dark_garment", PRINT_METHODS[plan.method].lightClothOnly && plan.garmentHex !== null && isDark(plan.garmentHex))
+  const slot = parseGroupMember(job.group)?.slots?.[plan.side]
+  const off = ink && slot ? offSlot(ink, slot) : null
+  add("off_slot", off !== null, off)
   add("no_collar", Boolean(report?.ink_mm) && plan.collarDropMm === null)
   add("no_size", !job.garment_size)
   add("no_color", !job.color_name)
@@ -130,7 +138,8 @@ export function buildPrintSpec(input: SpecInput): PrintSpec {
   return {
     spec_version: SPEC_VERSION,
     order_no: input.orderNo,
-    item_no: input.itemNo,
+    item_no: input.place.item_no,
+    group: input.place.group,
     job_id: job.id,
     garment: {
       title: input.title,
@@ -168,6 +177,6 @@ export function buildPrintSpec(input: SpecInput): PrintSpec {
       },
     ],
     proof_file: input.hasProof ? proofFileName(job) : null,
-    warnings: collectWarnings(input),
+    warnings: collectWarnings(input, ink),
   }
 }

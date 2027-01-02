@@ -2,6 +2,8 @@ import { colorToken, fileToken, itemNumber, printName } from "../../../../src/mo
 
 const job = { side: "front" as const, garment_size: "L", color_name: "Đen", supplier_color_code: "BLK-01" }
 
+const alone = (item_no: number) => ({ item_no, group: null })
+
 describe("fileToken", () => {
   it.each([
     ["Xám đậm", "XAMDAM"],
@@ -15,8 +17,8 @@ describe("fileToken", () => {
 
 describe("naming standard", () => {
   it("builds {order}-{item}-{size}-{colour}-{side}", () => {
-    expect(printName("1001", 1, job)).toBe("1001-1-L-BLK01-front")
-    expect(printName("1001", 2, { ...job, side: "back", garment_size: "XXL" })).toBe("1001-2-XXL-BLK01-back")
+    expect(printName("1001", alone(1), job)).toBe("1001-1-L-BLK01-front")
+    expect(printName("1001", alone(2), { ...job, side: "back", garment_size: "XXL" })).toBe("1001-2-XXL-BLK01-back")
   })
 
   it("falls back to the colour name, then to a placeholder", () => {
@@ -26,11 +28,20 @@ describe("naming standard", () => {
 
   it("stays within what the renderer takes, whatever a customer sent", () => {
     const long = "A".repeat(500)
-    expect(printName(long, 999, { ...job, garment_size: long, supplier_color_code: long }).length).toBeLessThanOrEqual(120)
+    expect(printName(long, alone(999), { ...job, garment_size: long, supplier_color_code: long }).length).toBeLessThanOrEqual(120)
+  })
+
+  it("names a piece of a group by its place and its person", () => {
+    const group = { kind: "names" as const, label: null, no: 2, member: null, print_name: "PHƯƠNG THẢO", print_number: "07", group_no: 1, of: 30 }
+    expect(printName("1001", { item_no: 4, group }, job)).toBe("1001-N1-02-PHUONGTHAO-L-BLK01-front")
+    expect(printName("1001", { item_no: 4, group }, job, true)).toBe("1001-N1-02-BLK01-front")
+    const long = "A".repeat(500)
+    const longest = printName(long, { item_no: 4, group: { ...group, no: 9999, print_name: long } }, { ...job, garment_size: long, supplier_color_code: long })
+    expect(longest.length).toBeLessThanOrEqual(120)
   })
 
   it("never lets an order number or size escape the file name", () => {
-    expect(printName("../../evil", 1, { ...job, garment_size: "L/../x" })).toBe("EVIL-1-LX-BLK01-front")
+    expect(printName("../../evil", alone(1), { ...job, garment_size: "L/../x" })).toBe("EVIL-1-LX-BLK01-front")
   })
 })
 

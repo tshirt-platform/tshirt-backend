@@ -9,6 +9,7 @@ type OwnCode =
   | "artwork_refused"
   | SharpenProblem
   | "no_placement"
+  | "off_slot"
   | "no_collar"
   | "no_size"
   | "no_color"
@@ -109,6 +110,11 @@ export function describeWarning(code: WarningCode, value: number | null, ctx: Wa
       )
     case "no_placement":
       return text("Đơn này không lưu kích thước và vị trí in.", "Hỏi cửa hàng hình rộng bao nhiêu cm và đặt ở đâu.")
+    case "off_slot":
+      return text(
+        `Hình lệch${value === null ? "" : ` ${decimal(value)} mm`} so với vị trí chung của nhóm áo.`,
+        "Đừng in vội. Mở ảnh mẫu của các áo cùng nhóm để so, rồi hỏi cửa hàng in theo phiếu này hay canh lại cho bằng cả nhóm."
+      )
     case "no_collar":
       return text(
         "Không biết cổ áo sâu bao nhiêu, nên vị trí được đo từ điểm cao nhất của vai (chỗ vai giáp cổ).",

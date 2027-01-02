@@ -4,6 +4,7 @@ import type { Hold } from "../../lib/print-board/move"
 import { fileToken, printName, proofFileName } from "./file-names"
 import { sharpenDrawn, type Sharpen } from "./drawn-pictures"
 import { planPrint, type OrderContext, type PrintPlan } from "./print-plan"
+import type { Place } from "./together"
 import { buildPrintSpec, type JobForSpec, type SpecPrint } from "./print-spec"
 import { ArtworkRefusedError, type RenderedFiles, type RenderFiles } from "./render-files"
 import { drawPlacement } from "./work-order-drawing"
@@ -21,8 +22,10 @@ type Logger = { warn(message: string): void }
 
 type PackageInput = {
   context: OrderContext
-  itemNo: number
+  place: Place
+  /** When it is printed together with others, `job` has the pieces and the sizes of all of them */
   job: JobForSpec
+  several?: boolean
   /** Print another way than the order says */
   method?: PrintMethod
   /** Why it must not be printed yet, or at all */
@@ -73,9 +76,9 @@ async function fetchProof({ job, fetchFile, logger }: PackageInput): Promise<Uin
  * compare against, a machine-readable spec and a work order for the person at the press.
  */
 export async function buildPrintPackage(input: PackageInput): Promise<PrintPackage> {
-  const { context, itemNo, job } = input
+  const { context, place, job } = input
   const plan = planPrint(job, context.config, input.method)
-  const name = printName(context.orderNo, itemNo, job)
+  const name = printName(context.orderNo, place, job, input.several)
 
   // The artwork is the deliverable, so failing to get it fails the package
   const [uploaded, proof] = await Promise.all([input.fetchFile(job.design_png_url), fetchProof(input)])
@@ -91,7 +94,7 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
     : rendered.report.files
   const spec = buildPrintSpec({
     orderNo: context.orderNo,
-    itemNo,
+    place,
     title: context.title,
     job,
     plan,
@@ -116,7 +119,7 @@ export async function buildPrintPackage(input: PackageInput): Promise<PrintPacka
   if (proof) files[proofFileName(job)] = [proof, { level: 0 }]
 
   return {
-    fileName: `order_${fileToken(context.orderNo) || "ORDER"}-item${itemNo}-${plan.side}-${plan.method}.zip`,
+    fileName: `order_${fileToken(context.orderNo) || "ORDER"}-${place.group ? `n${place.group.group_no}-${place.group.no}` : `item${place.item_no}`}-${plan.side}-${plan.method}.zip`,
     bytes: zipSync(files),
     warningCount: spec.warnings.length,
     processed: !useOriginal,

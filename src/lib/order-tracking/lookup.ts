@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto"
+import { parseGroupMember } from "@tshirt-platform/shared"
 import { discountsOf } from "../discounts/order"
 import type { PaymentState } from "../transfer/payment"
 import { methodOfProvider } from "../transfer/plans"
@@ -102,6 +103,7 @@ export function toTrackingView(order: OrderInput, jobs: JobInput[], transfer: Pa
     thumbnail: i.thumbnail ?? null,
     designs: designsOf(i.metadata),
     garment: (i.metadata?.garment as Record<string, unknown> | undefined) ?? null,
+    group: parseGroupMember(i.metadata?.group),
   }))
   const subtotal = items.reduce((n, i) => n + i.unit_price * i.quantity, 0)
   const shipping = order.original_shipping_total ?? order.shipping_total ?? 0

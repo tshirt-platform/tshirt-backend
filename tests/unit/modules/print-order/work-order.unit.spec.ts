@@ -18,7 +18,7 @@ type Options = {
 function page({ job: j = job, report: r = report, method, config = null, title = "Áo", notes, hold }: Options = {}) {
   const plan = planPrint(j, config, method)
   const files = r?.files ?? [{ name: "x-original.png", kind: "original" as const, color_hex: null }]
-  const spec = buildPrintSpec({ orderNo: "1001", itemNo: 1, title, job: j, plan, report: r, files, hasProof: false, hold })
+  const spec = buildPrintSpec({ orderNo: "1001", place: { item_no: 1, group: null }, title, job: j, plan, report: r, files, hasProof: false, hold })
   return buildWorkOrderHtml({ spec, proof: null, drawing: drawPlacement(spec, plan, config), notes })
 }
 /** What a person reads: no tags, no style sheet */

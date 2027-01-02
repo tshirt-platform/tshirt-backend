@@ -18,6 +18,7 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:4mm;b
 .fact span{display:block;color:#555;font-size:12px}.fact strong{font-size:19px;line-height:1.2}
 .fact small{display:block;font-size:12px;font-weight:400}
 .sw{display:inline-block;width:.85em;height:.85em;border:1px solid #777;margin-right:.35em;vertical-align:-.08em}
+.wearer{font-size:19px;border:1px solid #999;padding:1.5mm 3mm;overflow-wrap:anywhere}
 .warn{background:#fff1c9;border:2px solid #d99a00;padding:2mm 3mm}.warn ul{margin:0;padding-left:5mm}
 table{border-collapse:collapse;width:100%}
 th,td{border:1px solid #999;padding:1.5mm 3mm;text-align:left;vertical-align:top}th{width:30mm;background:#f1f1ec}
