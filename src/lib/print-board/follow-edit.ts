@@ -15,7 +15,7 @@ const REPLACED = `${MARK}: món này đã bỏ khỏi đơn, món thay vào chư
 
 /** The notes of a job with this one in place of what an earlier edit said */
 function notesWith(job: Job, note: string | null): JobChange[] {
-  const others = (job.notes ?? "").split("\n").filter((line) => line && !line.startsWith(MARK))
+  const others = (job.notes ? job.notes.split("\n") : []).filter((line) => !line.startsWith(MARK))
   const notes = [...others, ...(note ? [note] : [])].join("\n")
   return notes === (job.notes ?? "") ? [] : [{ ids: [job.id], data: { notes } }]
 }
