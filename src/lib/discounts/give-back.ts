@@ -6,16 +6,16 @@ import { promotions, type Scope } from "./cart"
 import { termsOfOrder, TERMS_FIELDS, usesOf, type TermsOrder } from "./load-terms"
 import type { Terms } from "./terms"
 
-type Usage = Parameters<ReturnType<typeof promotions>["revertUsage"]>
-type Order = TermsOrder & { email?: string | null; customer_id?: string | null; cart?: { id?: string } | null }
+type Order = TermsOrder & { cart?: { id?: string; email?: string | null; customer_id?: string | null } | null }
+type Use = { id: string; code: string; amount: number }
 
-/** What was counted when the order was placed, for the promotions that are still the same ones */
-async function stillCounted(scope: Scope, terms: Terms, uses: Record<string, number>): Promise<Usage[0]> {
+/** What was counted when the order was placed, under the codes the promotions have now */
+async function stillCounted(scope: Scope, terms: Terms, uses: Record<string, number>): Promise<Use[]> {
   const used = terms.promotions.filter((p) => uses[p.code] !== undefined)
   if (used.length === 0) return []
   const filters = { id: used.map((p) => p.id) } as Parameters<ReturnType<typeof promotions>["listPromotions"]>[0]
-  const known = new Set((await promotions(scope).listPromotions(filters, { take: used.length })).map((p) => p.id))
-  return used.filter((p) => known.has(p.id)).map((p) => ({ code: p.code, amount: uses[p.code] })) as Usage[0]
+  const known = new Map((await promotions(scope).listPromotions(filters, { take: used.length })).map((p) => [p.id, p.code ?? ""]))
+  return used.filter((p) => known.has(p.id)).map((p) => ({ id: p.id, code: known.get(p.id) ?? p.code, amount: uses[p.code] }))
 }
 
 /**
@@ -24,7 +24,7 @@ async function stillCounted(scope: Scope, terms: Terms, uses: Record<string, num
  */
 export async function giveBackUses(scope: Scope, orderId: string): Promise<boolean> {
   if (!(await loadSnapshot(scope, orderId))?.canceled) return false
-  const { data } = await scope.resolve("query").graph({ entity: "order", fields: [...TERMS_FIELDS, "email", "customer_id", "cart.id"], filters: { id: orderId } })
+  const { data } = await scope.resolve("query").graph({ entity: "order", fields: [...TERMS_FIELDS, "cart.id", "cart.email", "cart.customer_id"], filters: { id: orderId } })
   const order = data[0] as unknown as Order
   // Only a cart that becomes an order is counted. A draft an admin made never was
   if (!order.cart?.id) return false
@@ -35,7 +35,8 @@ export async function giveBackUses(scope: Scope, orderId: string): Promise<boole
   if (!(await service.claimUses(orderId))) return false
   try {
     const uses = await stillCounted(scope, terms, terms.uses ?? usesOf(order))
-    if (uses.length > 0) await promotions(scope).revertUsage(uses, { customer_id: order.customer_id ?? null, customer_email: order.email ?? null })
+    // Counted for the customer of the cart, whoever an admin has made the order out to since
+    if (uses.length > 0) await promotions(scope).giveBack(uses, { customer_id: order.cart.customer_id ?? null, customer_email: order.cart.email ?? null })
     return uses.length > 0
   } catch (e) {
     await service.leaveUses(orderId)

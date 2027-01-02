@@ -44,6 +44,15 @@ class ShopPromotionService extends PromotionModule.service {
     return this.inWhole(actions, context)
   }
 
+  /** Medusa only gives uses of promotions back that are on and within their dates; a paused one has to get them too */
+  async giveBack(uses: { id: string; code: string; amount: number }[], customer: Parameters<Base["revertUsage"]>[1]): Promise<void> {
+    const ids = uses.map((u) => u.id)
+    const any: Base = Object.create(this, {
+      listActivePromotions_: { value: (_: unknown, config: object, shared: Shared) => this.promotionService_.list({ id: ids }, config, shared) },
+    })
+    await super.revertUsage.call(any, uses as unknown as Parameters<Base["revertUsage"]>[0], customer)
+  }
+
   private inWhole(actions: Actions, context: Compute[1]) {
     if (!hasNoDecimals(context.currency_code)) return actions
     const amounts = wholeAmounts(actions, context)

@@ -34,7 +34,7 @@ medusaIntegrationTestRunner({
     /** As completing a cart does it: the order, its cart, and the use counted */
     async function buy(name: string): Promise<string> {
       const id = await placeOrder(container, shop, 3, [name])
-      const cart = await container.resolve(Modules.CART).createCarts({ currency_code: "vnd" })
+      const cart = await container.resolve(Modules.CART).createCarts({ currency_code: "vnd", email: EMAIL.customer_email })
       await container.resolve(ContainerRegistrationKeys.LINK).create({ [Modules.ORDER]: { order_id: id }, [Modules.CART]: { cart_id: cart.id } })
       await service().registerUsage([{ code: name, amount: 50_000 }] as never, EMAIL)
       return id
@@ -100,6 +100,29 @@ medusaIntegrationTestRunner({
       expect((await used(sale))[1]).toBe(1)
     })
 
+    it("gives the use of a code back that is off, over or renamed by then", async () => {
+      const off = await code("TAT", { type: "usage", limit: 9 })
+      const over = await code("HETHAN", { type: "usage", limit: 9 }, { limit: 9 })
+      const orders = [await buy("TAT"), await buy("HETHAN")]
+      await service().updatePromotions([{ id: off, status: "inactive", code: "TAT2" }] as never)
+      await container.resolve("__pg_connection__").raw("update promotion_campaign set ends_at = now() - interval '1 day' where name = 'HETHAN'")
+      for (const id of orders) {
+        await cancel(id)
+        expect(await giveBackUses(container, id)).toBe(true)
+      }
+      expect([(await used(off))[1], await used(over)]).toEqual([0, [0, 0]])
+    })
+
+    it("gives it back to the customer who used it, though the order has another email now", async () => {
+      await code("MOIKHACH", { type: "use_by_attribute", attribute: "customer_email", limit: 1 })
+      const id = await buy("MOIKHACH")
+      await container.resolve("__pg_connection__").raw(`update "order" set email = 'b@example.com' where id = ?`, [id])
+      await cancel(id)
+      await giveBackUses(container, id)
+      await service().registerUsage([{ code: "MOIKHACH", amount: 1 }] as never, EMAIL)
+      await expect(service().registerUsage([{ code: "MOIKHACH", amount: 1 }] as never, EMAIL)).rejects.toThrow()
+    })
+
     it("tries again after it went wrong", async () => {
       const sale = await code("SALE", { type: "usage", limit: 9 })
       const id = await buy("SALE")
@@ -121,17 +144,28 @@ medusaIntegrationTestRunner({
       expect(await status(api.get("/admin/promotion-minimums/promo_none", { headers }))).toBe(404)
       expect((await api.post(path, { minimum: 500_000 }, { headers })).data).toEqual({ minimum: 500_000 })
 
-      const edit = async (order: string, quantity: number): Promise<number> => {
+      const edit = async (order: string, quantity: number, keep = false): Promise<number> => {
         const { items } = (await api.get(`/admin/orders/${order}?fields=*items`, { headers })).data.order
         await api.post("/admin/order-edits", { order_id: order }, { headers })
         const { order_preview } = (await api.post(`/admin/order-edits/${order}/items/item/${items[0].id}`, { quantity }, { headers })).data
-        await api.delete(`/admin/order-edits/${order}`, { headers })
+        if (keep) {
+          await api.post(`/admin/order-edits/${order}/request`, {}, { headers })
+          await api.post(`/admin/order-edits/${order}/confirm`, {}, { headers })
+        } else await api.delete(`/admin/order-edits/${order}`, { headers })
         return order_preview.total
       }
       const order = await placeOrder(container, shop, 4, ["TU500"])
       expect(await edit(order, 3)).toBe(3 * PRICE - 50_000 + DELIVERY)
       expect(await edit(order, 2)).toBe(2 * PRICE + DELIVERY)
       expect(await edit(order, 5)).toBe(5 * PRICE - 50_000 + DELIVERY)
+      // Once lost, it takes enough goods to have it back
+      expect(await edit(order, 1, true)).toBe(PRICE + DELIVERY)
+      expect(await edit(order, 2, true)).toBe(2 * PRICE + DELIVERY)
+      expect(await edit(order, 3, true)).toBe(3 * PRICE - 50_000 + DELIVERY)
+      // One the order has is kept when goods are added, also below its minimum
+      const early = await placeOrder(container, shop, 3, ["TU500"])
+      await container.resolve("__pg_connection__").raw(`update order_terms set terms = replace(terms::text, '500000', '900000')::jsonb where order_id = ?`, [early])
+      expect(await edit(early, 4)).toBe(4 * PRICE - 50_000 + DELIVERY)
     })
   },
 })
