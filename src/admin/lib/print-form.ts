@@ -1,3 +1,4 @@
+import { isHex, rowFor } from "./fabric-colors"
 import {
   DEFAULT_PRINT_CONFIG_META,
   DEFAULT_SIZE_CHART,
@@ -79,12 +80,12 @@ const shirtMeasurements = (sizes: string[]): Measurements => ({
 })
 
 /** What the form opens with. Bags have no collar, and its fields are hidden, so none may linger there */
-export function startConfig(stored: PrintConfigMeta | null, inferred: ShirtType, sizes: string[]): PrintConfigMeta {
+export function startConfig(stored: PrintConfigMeta | null, inferred: ShirtType, sizes: string[], sold: string[] | null = null): PrintConfigMeta {
   const type = stored?.shirt_type ?? inferred
   const collar = isFlatPanel(type) ? { neck_drop_front_cm: 0, neck_drop_back_cm: 0 } : {}
   if (stored) return { ...structuredClone(stored), ...collar, shirt_type: type }
   const usual = isFlatPanel(type) ? panelMeasurements(sizes) : shirtMeasurements(sizes)
-  return { ...structuredClone(DEFAULT_PRINT_CONFIG_META), ...structuredClone(usual), shirt_type: type }
+  return { ...structuredClone(DEFAULT_PRINT_CONFIG_META), ...structuredClone(usual), ...(sold?.length ? { colors: sold.map(rowFor) } : {}), shirt_type: type }
 }
 
 /**
@@ -124,14 +125,17 @@ export function formError(c: PrintConfigMeta): string | null {
   if (sizes.some((s) => s === "") || new Set(sizes).size !== sizes.length) return "Tên size không được trống hoặc trùng"
   if (!hasMeasurements(c)) return "Số đo phải lớn hơn 0"
   if (!(c.neck_drop_front_cm >= 0 && c.neck_drop_back_cm >= 0)) return "Độ sâu cổ áo phải từ 0 trở lên"
-  if (new Set(c.colors.map((x) => x.name.trim().toLowerCase())).size !== c.colors.length) return "Tên màu không được trống hoặc trùng"
+  if (c.colors.some((x) => x.name.trim() === "")) return "Có màu chưa đặt tên. Xem phần Màu vải."
+  if (new Set(c.colors.map((x) => x.name.trim().toLowerCase())).size !== c.colors.length) return "Có hai màu trùng tên. Xem phần Màu vải."
+  const blank = c.colors.filter((x) => !isHex(x.hex)).map((x) => x.name.trim())
+  if (blank.length > 0) return `Chưa có mã màu (dạng #RRGGBB) cho: ${blank.join(", ")}. Xem phần Màu vải.`
   const setup = currentSetup(c)
   if (!c.print && SIDES.some((s) => !setup.frames[s])) return "Khung tự động không vừa với số đo này. Hãy sửa số đo hoặc tự đặt khung in."
   if (Object.keys(setup.frames).length === 0) return "Cần bật ít nhất một mặt in"
   if (Object.keys(qualityErrors(setup)).length > 0) return "Có số chưa đúng ở phần Chất lượng in"
   const bad = SIDES.filter((s) => Object.keys(errorsOf(c, s)).length > 0)
   if (bad.length > 0) return `Khung in ${bad.map((s) => (s === "front" ? "mặt trước" : "mặt sau")).join(" và ")} chưa vừa, xem dòng đỏ ở phần Khung in`
-  if (!parsePrintConfig(c)) return "Mã màu chưa hợp lệ (dạng #RRGGBB), hoặc còn số chưa điền"
+  if (!parsePrintConfig(c)) return "Còn số chưa điền"
   return null
 }
 

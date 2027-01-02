@@ -20,11 +20,11 @@ describe("design settings", () => {
   })
 
   it.each<[string, object, RegExp]>([
-    ["no ink", { inks: [] }, /ít nhất một màu mực/],
+    ["no ink", { inks: [] }, /ít nhất một màu chữ/],
     ["25 inks", { inks: Array.from({ length: 25 }, (_, i) => ({ name: `m${i}`, hex: `#0000${(16 + i).toString(16)}` })) }, /tối đa 24/],
     ["the same ink twice", { inks: [{ name: "A", hex: "#FF0000" }, { name: "B", hex: "#ff0000" }] }, /trùng mã/],
     ["two inks of one name", { inks: [{ name: "Đỏ", hex: "#ff0000" }, { name: "đỏ", hex: "#ee0000" }] }, /trùng tên/],
-    ["an ink without a name", { inks: [{ name: " ", hex: "#ff0000" }] }, /Thiếu tên màu mực/],
+    ["an ink without a name", { inks: [{ name: " ", hex: "#ff0000" }] }, /Thiếu tên màu chữ/],
     ["a bad hex", { inks: [{ name: "A", hex: "red" }] }, /#rrggbb/],
     ["no font", { fonts: off }, /ít nhất một phông/],
     ["a font nobody has", { fonts: [{ id: "Comic", name: "Comic", on: true }] }, /không có trong danh sách/],

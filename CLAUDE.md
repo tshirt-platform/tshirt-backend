@@ -413,6 +413,9 @@ Stored at `product.metadata.print_config` and edited in the "Cấu hình in" wid
 - Frames are in mm from the collar (the top edge of a bag) and serve every size, so they must fit the smallest one
 - Bags and panels (`tote`, `other`) keep width x height in the size chart through `panelRow`, with collar depth 0
 - The rules live in `src/admin/lib/print-form.ts` and `print-frames.ts` (pure, unit tested)
+- Cloth colours belong to the product: customers see those that are among its variants and have a row in `print_config.colors`. The widget
+  lists the ones without a row (`fabric-colors.ts`) and never makes up a shade. Names of the colour and size options (Color, Màu, Size, Cỡ...)
+  are read by the same patterns in tshirt-store `lib/product/variants.ts`: change both
 
 Scripts for a database that is already in use; both leave alone what an admin set:
 ```bash

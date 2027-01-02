@@ -1,22 +1,28 @@
-import { Button, Input, Switch } from "@medusajs/ui"
+import { Badge, Button, Input, Switch } from "@medusajs/ui"
 import type { GarmentColor } from "@tshirt-platform/shared"
+import { isSold, missingColors, rowFor } from "../../lib/fabric-colors"
+import { MissingColors } from "./MissingColors"
+import { ShadeField } from "./ShadeField"
 
 type Props = {
   colors: GarmentColor[]
+  /** The colours among the options of the product; null when it has no such option */
+  sold: string[] | null
   onChange: (colors: GarmentColor[]) => void
 }
 
 const HEADERS = ["Tên màu", "Màu hiển thị", "Vải tối", "Cần lót trắng", "Mã NCC (Pantone TCX)", ""]
 
-export function ColorsEditor({ colors, onChange }: Props) {
+export function ColorsEditor({ colors, sold, onChange }: Props) {
   const update = (i: number, patch: Partial<GarmentColor>) =>
     onChange(colors.map((c, j) => (j === i ? { ...c, ...patch } : c)))
 
   return (
     <div className="flex flex-col gap-y-3">
       <p className="text-ui-fg-subtle text-sm">
-        Màu hiển thị chỉ để xem trên màn hình. Mã nhà cung cấp mới là thứ dùng để đặt vải và gửi cho xưởng in.
+        Khách chỉ chọn được màu vừa có trong biến thể của sản phẩm, vừa có dòng ở bảng này. Màu hiển thị chỉ để xem trên màn hình. Mã nhà cung cấp mới là thứ dùng để đặt vải và gửi cho xưởng in.
       </p>
+      <MissingColors names={missingColors(sold, colors)} onAdd={(rows) => onChange([...colors, ...rows])} />
       <div className="-m-1 overflow-x-auto p-1">
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead>
@@ -30,19 +36,13 @@ export function ColorsEditor({ colors, onChange }: Props) {
             {colors.map((c, i) => (
               <tr key={i}>
                 <td className="pb-2 pr-2">
-                  <Input size="small" value={c.name} onChange={(e) => update(i, { name: e.target.value })} />
+                  <div className="flex items-center gap-x-2">
+                    <Input size="small" aria-label={`Tên màu ${i + 1}`} value={c.name} onChange={(e) => update(i, { name: e.target.value })} />
+                    {c.name.trim() !== "" && !isSold(sold, c.name) && <Badge size="2xsmall" className="whitespace-nowrap">Không bán</Badge>}
+                  </div>
                 </td>
                 <td className="pb-2 pr-2">
-                  <div className="flex items-center gap-x-2">
-                    <input
-                      type="color"
-                      aria-label={`Màu ${c.name}`}
-                      value={/^#[0-9a-fA-F]{6}$/.test(c.hex) ? c.hex : "#000000"}
-                      onChange={(e) => update(i, { hex: e.target.value.toUpperCase() })}
-                      className="size-8 cursor-pointer rounded border"
-                    />
-                    <Input size="small" className="w-24" value={c.hex} onChange={(e) => update(i, { hex: e.target.value })} />
-                  </div>
+                  <ShadeField color={c} onChange={(color) => update(i, color)} />
                 </td>
                 <td className="pb-2 pr-2">
                   <Switch checked={c.is_dark} onCheckedChange={(v) => update(i, { is_dark: v })} />
@@ -71,7 +71,7 @@ export function ColorsEditor({ colors, onChange }: Props) {
         <Button
           size="small"
           variant="secondary"
-          onClick={() => onChange([...colors, { name: "", hex: "#FFFFFF", is_dark: false, needs_underbase: true }])}
+          onClick={() => onChange([...colors, rowFor("")])}
         >
           Thêm màu
         </Button>
