@@ -1,8 +1,8 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { DisallowedFileUrlError, fetchDesignFile } from "../../../../../modules/print-order/file-fetch"
 import { requestSharpen } from "../../../../../modules/print-order/drawn-pictures"
-import { itemNumber } from "../../../../../modules/print-order/file-names"
 import { loadOrderContext } from "../../../../../modules/print-order/order-context"
+import { placeOf, printedTogether, sizesText } from "../../../../../modules/print-order/together"
 import { buildPrintPackage } from "../../../../../modules/print-order/print-package"
 import { requestPrintFiles } from "../../../../../modules/print-order/render-files"
 import { boardDeps } from "../../../../../lib/print-board/load"
@@ -10,6 +10,7 @@ import { holdOf } from "../../../../../lib/print-board/move"
 import { packageQuerySchema } from "../../validators"
 
 // Download everything a print shop needs for one printed side as a single zip.
+// ?together=1 makes it for every piece of the order that is printed from the same file.
 // ?method= makes the files for another way of printing than the order was placed for
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const { id } = req.params
@@ -34,10 +35,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       loadOrderContext(req.scope.resolve("query"), job),
       holdOf(boardDeps(req.scope), job.order_id),
     ])
+    const pieces = query.data.together ? printedTogether(siblings, job) : [job]
+    const several = pieces.length > 1
     const pkg = await buildPrintPackage({
       context,
-      itemNo: itemNumber(siblings, job),
-      job,
+      place: placeOf(siblings, job),
+      several,
+      job: several ? { ...job, garment_size: sizesText(pieces), quantity: pieces.reduce((n, p) => n + (p.quantity ?? 1), 0) } : job,
       method: query.data.method,
       hold,
       fetchFile: (url) => fetchDesignFile(url),

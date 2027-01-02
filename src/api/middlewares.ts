@@ -58,6 +58,8 @@ export default defineMiddlewares({
     { matcher: "/admin/content-pages/:id", method: ["POST"], bodyParser: { sizeLimit: "1mb" } },
     { matcher: "/admin/quantity-discounts*", middlewares: [adminAuth] },
     { matcher: "/store/carts*", method: ["POST", "DELETE"], middlewares: [refusePromoCodes] },
+    // A group is sent whole: fifty people with two sides each pass the usual 100 KB
+    { matcher: "/store/carts/:id/groups/:groupId", method: ["PUT"], bodyParser: { sizeLimit: "2mb" } },
     // Medusa forgets the discounts of an order that is changed: see lib/discounts/reprice.ts
     { matcher: "/admin/order-edits/*", method: ["POST", "DELETE"], middlewares: [adminAuth, pricedChange("order-edits")] },
     { matcher: "/admin/claims/*", method: ["POST", "DELETE"], middlewares: [adminAuth, pricedChange("claims")] },

@@ -4,7 +4,7 @@ import { job, report } from "./fixtures"
 
 const input = (over: Partial<SpecInput> = {}): SpecInput => ({
   orderNo: "1001",
-  itemNo: 1,
+  place: { item_no: 1, group: null },
   title: "T-shirt Basic",
   job,
   plan: planPrint(over.job ?? job, null),
@@ -21,6 +21,8 @@ describe("buildPrintSpec", () => {
       spec_version: "2.0",
       order_no: "1001",
       item_no: 1,
+      group: null,
+      several: false,
       job_id: "pj_1",
       garment: {
         title: "T-shirt Basic", type: "tshirt", size: "L", color_name: "Đen", color_hex: "#1A1A1A",
@@ -47,6 +49,15 @@ describe("buildPrintSpec", () => {
       proof_file: "proof-front.jpg",
       warnings: [],
     })
+  })
+
+  it("says when a piece of a group is not where the group has its pictures", () => {
+    // The ink is 150 x 68 mm, 60 mm below the collar and in the middle
+    const inSlot = (slot: object) => codes({ job: { ...job, group: { id: "g", kind: "pictures", no: 1, slots: { front: { width_mm: 270, height_mm: 320, top_mm: 60, ...slot } } } } })
+    expect(inSlot({})).toEqual([])
+    expect(inSlot({ top_mm: 61.5 })).toEqual([])
+    expect(inSlot({ top_mm: 70 })).toEqual(["off_slot"])
+    expect(inSlot({ width_mm: 100 })).toEqual(["off_slot"])
   })
 
   it("claims no size when the artwork was not measured", () => {

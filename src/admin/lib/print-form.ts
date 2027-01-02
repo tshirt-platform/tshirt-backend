@@ -16,6 +16,7 @@ import {
   type SizeChartRow,
 } from "@tshirt-platform/shared"
 import { SIDES, automaticSetup } from "./print-frames"
+import { slotErrors } from "./group-slots"
 import { formatNumber, frameErrors, qualityErrors, type FieldErrors } from "./print-text"
 
 export type Measurements = Pick<PrintConfigMeta, "size_chart" | "neck_drop_front_cm" | "neck_drop_back_cm">
@@ -94,7 +95,8 @@ export function startConfig(stored: PrintConfigMeta | null, inferred: ShirtType,
  */
 export function switchType(c: PrintConfigMeta, type: ShirtType, sizes: string[], other: Measurements | null): PrintConfigMeta {
   if (isFlatPanel(type) === isFlatPanel(c.shirt_type)) return { ...c, shirt_type: type }
-  return { ...c, ...(other ?? (isFlatPanel(type) ? panelMeasurements(sizes) : shirtMeasurements(sizes))), shirt_type: type }
+  const { group_slots: _slots, ...rest } = c
+  return { ...rest, ...(other ?? (isFlatPanel(type) ? panelMeasurements(sizes) : shirtMeasurements(sizes))), shirt_type: type }
 }
 
 /** Method, quality and frames of another product; its measurements only when asked for */
@@ -135,6 +137,7 @@ export function formError(c: PrintConfigMeta): string | null {
   if (Object.keys(qualityErrors(setup)).length > 0) return "Có số chưa đúng ở phần Chất lượng in"
   const bad = SIDES.filter((s) => Object.keys(errorsOf(c, s)).length > 0)
   if (bad.length > 0) return `Khung in ${bad.map((s) => (s === "front" ? "mặt trước" : "mặt sau")).join(" và ")} chưa vừa, xem dòng đỏ ở phần Khung in`
+  if (SIDES.some((s) => Object.keys(slotErrors(c, s)).length > 0)) return "Chỗ in áo nhóm chưa vừa khung in, xem dòng đỏ ở phần Chỗ in khi đặt áo nhóm"
   if (!parsePrintConfig(c)) return "Còn số chưa điền"
   return null
 }

@@ -1,5 +1,5 @@
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import type { DesignSide, GarmentSnapshot, PrintPlacement } from "@tshirt-platform/shared"
+import { parseGroupMember, type DesignSide, type GarmentSnapshot, type GroupMember, type PrintPlacement } from "@tshirt-platform/shared"
 
 export type DesignItem = {
   order_item_id: string
@@ -10,6 +10,7 @@ export type DesignItem = {
   preview_url?: string
   placement?: PrintPlacement
   garment?: GarmentSnapshot
+  group?: GroupMember
 }
 
 export type ExtractDesignDataOutput = {
@@ -55,6 +56,7 @@ export function extractDesignItems(order: OrderInput): ExtractDesignDataOutput {
 
     if (Array.isArray(meta?.designs) && meta.designs.length > 0) {
       const garment = asRecord(meta.garment) as GarmentSnapshot | null
+      const group = parseGroupMember(meta.group)
       for (const raw of meta.designs) {
         const d = asRecord(raw)
         if (!d || !isSide(d.side) || !isNonEmptyString(d.png_url) || !isNonEmptyString(d.json_url)) {
@@ -69,6 +71,7 @@ export function extractDesignItems(order: OrderInput): ExtractDesignDataOutput {
           ...(isNonEmptyString(d.preview_url) ? { preview_url: d.preview_url } : {}),
           ...(asRecord(d.placement) ? { placement: d.placement as PrintPlacement } : {}),
           ...(garment ? { garment } : {}),
+          ...(group ? { group } : {}),
         })
       }
       continue

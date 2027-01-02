@@ -56,6 +56,15 @@ const StatusPage = () => {
             <NumberField id="max-quantity" label="Số lượng tối đa của một món trong giỏ" digits={5} value={draft.selling.max_quantity} onChange={(max_quantity) => change("selling", { max_quantity })} />
             <NumberField id="per-page" label="Số sản phẩm trên một trang danh sách" value={draft.selling.per_page} onChange={(per_page) => change("selling", { per_page })} />
           </Card>
+          <Card title="Tiền in thêm" text="Cộng vào giá mỗi cái. Để 0 là không thu. Giỏ hàng đang mở của khách cũng theo mức mới.">
+            <NumberField id="second-side" label="In thêm mặt thứ hai (₫)" digits={8} value={draft.selling.second_side_fee} onChange={(second_side_fee) => change("selling", { second_side_fee })} />
+            <NumberField id="name-fee" label="In tên hoặc số riêng từng người (₫)" digits={8} value={draft.selling.name_fee} onChange={(name_fee) => change("selling", { name_fee })} />
+          </Card>
+          <Card title="Đặt theo nhóm" text="Áo gia đình, áo lớp, áo đội, hoặc một thiết kế nhiều size.">
+            <NumberField id="max-group" label="Số áo tối đa của một nhóm" digits={3} value={draft.selling.max_group} onChange={(max_group) => change("selling", { max_group })} />
+            <NumberField id="deposit-from" label="Phải chuyển khoản hoặc đặt cọc từ bao nhiêu cái" digits={5} value={draft.selling.group_deposit_from} onChange={(group_deposit_from) => change("selling", { group_deposit_from })} />
+            <Text size="small" className="text-ui-fg-subtle">Để 0 thì nhóm nào cũng được trả tiền khi nhận hàng. Chỉ có tác dụng khi bạn đã bật chuyển khoản trong Cài đặt &gt; Thanh toán.</Text>
+          </Card>
         </>
       )}
     </Shell>

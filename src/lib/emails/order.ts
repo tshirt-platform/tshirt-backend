@@ -90,7 +90,8 @@ export function factsOf(order: BoardOrder, store: string, note: string | null, r
     },
     items: order.items.map((i) => ({
       title: i.title,
-      detail: [shortWords(i.size, 20) && `Size ${shortWords(i.size, 20)}`, shortWords(i.color, 40), `${i.quantity} cái`].filter(Boolean).join(", "),
+      // Names are typed by customers, so they go through the same filter as the rest
+      detail: [shortWords(i.group?.print_name ?? i.group?.member, 40), shortWords(i.group?.print_number, 4) && `số ${shortWords(i.group?.print_number, 4)}`, shortWords(i.size, 20) && `Size ${shortWords(i.size, 20)}`, shortWords(i.color, 40), `${i.quantity} cái`].filter(Boolean).join(", "),
     })),
   }
 }

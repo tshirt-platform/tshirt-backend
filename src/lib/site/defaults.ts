@@ -25,7 +25,7 @@ export const SITE_DEFAULTS: SiteGroups = {
   design: DESIGN_DEFAULTS,
   status: { open: true, notice: "" },
   delivery: { promised: { min_days: 3, max_days: 5 } },
-  selling: { max_quantity: 100, per_page: 12 },
+  selling: { max_quantity: 100, per_page: 12, second_side_fee: 0, name_fee: 10_000, max_group: 50, group_deposit_from: 5 },
   contact: { phone: "", email: "", zalo: "", facebook: "", instagram: "", tiktok: "", address: "", hours: "", company: "", tax_code: "" },
   menus: {
     header: [

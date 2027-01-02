@@ -49,8 +49,8 @@ describe("toBoardOrder", () => {
       address: "45 Lê Lợi, Phường Hải Châu, Đà Nẵng", email: "ngoc@example.com",
     })
     expect(view.items).toEqual([
-      { id: "li_1", title: "Tee", quantity: 2, size: "L", color: "Trắng" },
-      { id: "li_2", title: "Hoodie", quantity: 1, size: null, color: null },
+      { id: "li_1", title: "Tee", quantity: 2, size: "L", color: "Trắng", group: null },
+      { id: "li_2", title: "Hoodie", quantity: 1, size: null, color: null, group: null },
     ])
     expect(view.jobs.map((j) => [j.side, j.status, j.tracking_number])).toEqual([
       ["front", "shipped", "GHN-1"], ["back", "processing", null],

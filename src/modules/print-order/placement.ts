@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { PRINT_METHOD_IDS, SHIRT_TYPES, type PrintFilesReport, type PrintPlacement } from "@tshirt-platform/shared"
+import { PRINT_METHOD_IDS, SHIRT_TYPES, type GroupSlot, type PrintFilesReport, type PrintPlacement } from "@tshirt-platform/shared"
 
 // The ranges tshirt-render accepts: outside them there is no print to make
 const MAX_MM = 2000
@@ -55,4 +55,21 @@ export function inkPosition(
     below_collar_mm: collarDropMm === null ? null : round(top - collarDropMm),
     center_offset_mm: round(placement.horizontal_offset_mm + ink.x + ink.width / 2 - placement.print_size_mm.width / 2),
   }
+}
+
+/** As exact as a person with a ruler; the edge of a soft picture is no sharper than that */
+const SLOT_TOLERANCE_MM = 2
+
+/**
+ * How far a print lies from where its group has it, in millimetres; null when it is right. The cart is made in the
+ * browser, so this is the only place that looks at where the ink really is.
+ */
+export function offSlot(ink: InkPosition, slot: GroupSlot): number | null {
+  const off = Math.max(
+    ink.below_collar_mm === null ? 0 : Math.abs(ink.below_collar_mm - slot.top_mm),
+    Math.abs(ink.center_offset_mm),
+    ink.width_mm - slot.width_mm,
+    ink.height_mm - slot.height_mm
+  )
+  return off > SLOT_TOLERANCE_MM ? round(off) : null
 }

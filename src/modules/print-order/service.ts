@@ -1,6 +1,7 @@
 import { MedusaService } from "@medusajs/framework/utils"
 import type {
   DesignSide,
+  GroupMember,
   PrintJobStatus,
   PrintPlacement,
 } from "@tshirt-platform/shared"
@@ -29,6 +30,7 @@ export type CreatePrintJobData = {
   supplier_color_code?: string | null
   needs_underbase?: boolean
   placement?: PrintPlacement
+  group?: GroupMember
   preview_url?: string
 }
 

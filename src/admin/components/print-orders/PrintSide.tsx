@@ -4,16 +4,9 @@ import { PRINT_METHOD_IDS, type PrintMethod } from "@tshirt-platform/shared"
 import type { BoardStatus } from "../../../lib/print-board/board"
 import { METHOD_LABEL } from "../../../lib/print-board/labels"
 import { downloadPackage, sideLabel, type BoardJob } from "../../lib/print-board"
+import { ASK_FIRST } from "./ask-first"
 import { PrintStatus } from "./PrintStatus"
 
-/** Printing one of these is a loss for the shop, so the files are not handed out without asking */
-const ASK_FIRST: Partial<Record<BoardStatus, { title: string; description: string }>> = {
-  waiting_payment: {
-    title: "Đơn này chưa nhận đủ tiền",
-    description: "Khách chưa chuyển khoản đủ nên chưa nên in. Phiếu in trong gói sẽ ghi “CHƯA NHẬN TIỀN”. Bạn vẫn muốn tải?",
-  },
-  cancelled: { title: "Đơn này đã huỷ", description: "Đơn đã huỷ thì không in nữa. Bạn vẫn muốn tải file in?" },
-}
 const SENT: BoardStatus[] = ["shipped", "delivered"]
 
 /** One printed side: its preview, how it is printed, and its own status when the order's sides are at different steps */

@@ -1,5 +1,6 @@
-import { parsePrintConfig, type DesignSide, type PrintJobStatus, type PrintMethod } from "@tshirt-platform/shared"
+import { parseGroupMember, parsePrintConfig, type DesignSide, type GroupMember, type PrintJobStatus, type PrintMethod } from "@tshirt-platform/shared"
 import { parsePlacement } from "../../modules/print-order/placement"
+import { firstOfEach, placeOf, type Place } from "../../modules/print-order/together"
 import { orderedMethod } from "../../modules/print-order/print-plan"
 import { discountsOf, type DiscountedOrder, type OrderDiscount } from "../discounts/order"
 import type { MoneyOrder } from "../transfer/order-payment"
@@ -13,6 +14,12 @@ export interface JobDetail extends JobRow {
   placement?: unknown
   garment_size?: string | null
   color_name?: string | null
+  color_hex?: string | null
+  needs_underbase?: boolean | null
+  design_png_url?: string | null
+  created_at?: Date | string | null
+  quantity?: number | null
+  group?: unknown
 }
 
 export interface OrderRow {
@@ -51,6 +58,8 @@ export interface BoardJob {
   status: PrintJobStatus
   preview_url: string | null
   tracking_number: string | null
+  /** The first job printed from the same file as this one, often itself */
+  same_as: string
 }
 
 export interface BoardItem {
@@ -59,6 +68,8 @@ export interface BoardItem {
   quantity: number
   size: string | null
   color: string | null
+  /** The group it was ordered in; null for a piece by itself */
+  group: (GroupMember & { group_no: number; of: number }) | null
 }
 
 export interface BoardOrder {
@@ -101,6 +112,7 @@ const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ?
 export function toBoardOrder(order: OrderRow, jobs: JobDetail[], payment: BoardPayment | null = null): BoardOrder {
   const total = Math.round(Number(order.total ?? 0))
   const a = order.shipping_address
+  const first = firstOfEach(jobs)
   const configs = new Map((order.items ?? []).map((i) => [i.id, parsePrintConfig(i.product?.metadata?.print_config)]))
   // City and province hold the same name for Vietnamese addresses
   const address = [...new Set([a?.address_1, a?.address_2, a?.city, a?.province].filter(Boolean))].join(", ")
@@ -120,12 +132,15 @@ export function toBoardOrder(order: OrderRow, jobs: JobDetail[], payment: BoardP
     items: (order.items ?? []).map((i) => {
       const garment = i.metadata?.garment as Record<string, unknown> | null | undefined
       const job = jobs.find((j) => j.order_item_id === i.id)
+      const member = parseGroupMember(i.metadata?.group)
+      const place: Place["group"] = member && job ? placeOf(jobs, job).group : null
       return {
         id: i.id,
         title: i.title,
         quantity: i.quantity ?? i.detail?.quantity ?? 0,
         size: job?.garment_size ?? text(garment?.size),
         color: job?.color_name ?? text(garment?.color_name),
+        group: member && { ...member, group_no: place?.group_no ?? 1, of: place?.of ?? member.no },
       }
     }),
     jobs: jobs.map((j) => ({
@@ -136,6 +151,7 @@ export function toBoardOrder(order: OrderRow, jobs: JobDetail[], payment: BoardP
       status: j.status,
       preview_url: j.preview_url ?? null,
       tracking_number: j.tracking_number ?? null,
+      same_as: first.get(j.id) ?? j.id,
     })),
   }
 }

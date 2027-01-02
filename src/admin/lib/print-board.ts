@@ -57,7 +57,7 @@ export async function confirmReturned(orderId: string, amount: number, note: str
   await call(`/admin/print-board/${orderId}/payment`, json("POST", { action: "returned", amount, note }))
 }
 
-const DOWNLOAD_ERRORS: Record<number, string> = {
+export const DOWNLOAD_ERRORS: Record<number, string> = {
   404: "Không tìm thấy bản in này. Hãy tải lại trang.",
   422: "File thiết kế nằm ở địa chỉ chưa được phép tải. Người quản trị kỹ thuật cần thêm địa chỉ đó vào DESIGN_FILE_ORIGINS.",
   502: "Không lấy được file thiết kế từ kho lưu trữ. Hãy thử lại sau ít phút.",
@@ -70,19 +70,23 @@ export type Downloaded = {
   processed: boolean
 }
 
+export function saveBlob(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = name
+  link.click()
+  // The browser reads the blob after the click returns
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 /** Saves the zip for the print shop, made for the way of printing that is asked for */
 export async function downloadPackage(jobId: string, method: PrintMethod): Promise<Downloaded> {
   const res = await fetch(`/admin/print-orders/${jobId}/package?method=${method}`, { credentials: "include" })
   if (!res.ok) throw new Error(DOWNLOAD_ERRORS[res.status] ?? `Không tải được file in (${res.status})`)
 
   const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1]
-  const url = URL.createObjectURL(await res.blob())
-  const link = document.createElement("a")
-  link.href = url
-  link.download = name ?? "file-in.zip"
-  link.click()
-  // The browser reads the blob after the click returns
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  saveBlob(await res.blob(), name ?? "file-in.zip")
   return {
     warnings: Number(res.headers.get("X-Package-Warnings") ?? 0),
     processed: res.headers.get("X-Package-Files") === "processed",

@@ -1,5 +1,6 @@
 import { isFlatPanel, PRINT_METHODS, type DesignSide } from "@tshirt-platform/shared"
 import { METHOD_LABEL } from "../../lib/print-board/labels"
+import { groupTitle, wearerText } from "./group-words"
 import { cm, escapeHtml } from "./html"
 import type { PrintSpec, SpecPrint } from "./print-spec"
 import { CENTER_TOLERANCE_MM, type PlacementDrawing } from "./work-order-drawing"
@@ -47,13 +48,15 @@ export function buildWorkOrderHtml(input: {
   const size = print.print_size_mm
   // Repeated on every page with the heading: this sheet may lie on the press without its first page
   const stop = spec.warnings.find((w) => w.code === "unpaid" || w.code === "order_canceled")
+  const where = spec.group ? groupTitle(spec.group) + (spec.several ? "" : `, số ${spec.group.no}/${spec.group.of}`) : `Món ${spec.item_no}`
+  const wearer = spec.group && !spec.several ? wearerText(spec.group) : ""
   const fact = (label: string, html: string, wide = false) => `<div class="fact${wide ? " wide" : ""}"><span>${label}</span><strong>${html}</strong></div>`
 
   return `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Phiếu in ${escapeHtml(spec.order_no)}-${spec.item_no} ${SIDE[print.side].toLowerCase()}</title>
+<title>Phiếu in ${escapeHtml(spec.order_no)} ${escapeHtml(where)} ${SIDE[print.side].toLowerCase()}</title>
 <style>${WORK_ORDER_CSS}</style></head><body><main>
-<div class="head"><header><h1>Đơn ${escapeHtml(spec.order_no)} · Món ${spec.item_no} · ${SIDE[print.side]}</h1><div>Phiếu in · Mã ${escapeHtml(spec.job_id)}</div></header>${stop ? `<div class="stop">${escapeHtml(stop.problem.replace(/\.$/, ""))}</div>` : ""}</div>
+<div class="head"><header><h1>Đơn ${escapeHtml(spec.order_no)} · ${escapeHtml(where)} · ${SIDE[print.side]}</h1><div>Phiếu in · Mã ${escapeHtml(spec.job_id)}</div></header>${stop ? `<div class="stop">${escapeHtml(stop.problem.replace(/\.$/, ""))}</div>` : ""}</div>
 <div class="rest"><div class="body">
 <section class="facts">
 ${fact("Sản phẩm", escapeHtml(garment.title ?? "Xem ảnh mẫu"), true)}
@@ -62,6 +65,7 @@ ${fact("Size", escapeHtml(garment.size ?? "Chưa rõ"))}
 ${fact("Số lượng", String(garment.quantity))}
 ${fact("In ở", SIDE[print.side])}
 </section>
+${spec.several ? '<div class="wearer">Một file dùng chung cho mọi size ghi ở trên</div>' : ""}${wearer ? `<div class="wearer">Của <b>${escapeHtml(wearer)}</b></div>` : ""}
 ${spec.warnings.length ? `<section class="warn"><h2>Cần xem trước khi in</h2><ul>${spec.warnings.map((w) => `<li><b>${escapeHtml(w.problem)}</b> ${escapeHtml(w.action)}</li>`).join("")}</ul></section>` : ""}
 <table>
 <tr><th>Cách in</th><td><b>${METHOD_LABEL[print.method]}.</b> ${METHOD_TEXT[print.method]}${switched}${mirror ? `<div class="mirror">${mirror}</div>` : ""}</td></tr>

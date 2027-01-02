@@ -12,8 +12,8 @@ import { clientKey, createRateLimiter } from "../../../../../../lib/rate-limit"
 import { askedTooOften, refuse } from "../../../../../../lib/refusal"
 import { readBody } from "../../../../../../lib/read-body"
 
-// A save uploads up to six files (png, scene and preview for two sides)
-const uploadLimiter = createRateLimiter(60, 10 * 60 * 1000)
+// A save uploads up to six files (png, scene and preview for two sides), and a group six for each of its people
+const uploadLimiter = createRateLimiter(360, 10 * 60 * 1000)
 
 // Generous: opening a cart full of designs reads two files for each side
 const readLimiter = createRateLimiter(600, 10 * 60 * 1000)

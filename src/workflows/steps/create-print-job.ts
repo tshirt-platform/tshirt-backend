@@ -25,6 +25,7 @@ export function toPrintJobData(orderId: string, item: DesignItem) {
     design_json_url: item.design_json_url,
     ...(item.preview_url ? { preview_url: item.preview_url } : {}),
     ...(item.placement ? { placement: item.placement } : {}),
+    ...(item.group ? { group: item.group } : {}),
     ...(item.garment
       ? {
           garment_size: item.garment.size,

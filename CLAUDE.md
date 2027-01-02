@@ -423,6 +423,28 @@ npx medusa exec ./src/scripts/seed.ts                  # only adds products that
 npx medusa exec ./src/scripts/backfill-print-config.ts # adds a print setup and photos where there are none
 ```
 
+## Group Orders
+
+One design in many sizes, a family with a picture each, or a list of names and numbers. Each garment stays a line of its own with
+`metadata.group` (`GroupMember` in shared), so prices, discounts, payment and print jobs work as for any line.
+
+| Method | Route | Action |
+|---|---|---|
+| PUT, DELETE | `/store/carts/:id/groups/:groupId` | Put a whole group in the cart in place of what it had; take it out |
+| GET | `/admin/print-orders/:id/package?together=1` | The zip of a job, made for every piece printed from the same file |
+
+- `workflows/replace-cart-group.ts` looks the old lines up under the cart's lock, and deletes them without a refresh: an empty cart loses its code
+- Fees for a second side and for names are in group `selling` (Nội dung > Mở bán, giao hàng). `lib/surcharges` works them out from the design and puts
+  them on `unit_price` as a custom price (`workflows/hooks/price-designs.ts`); `check-cart.ts` refuses an order whose prices changed since. Never
+  take a price from a request
+- `lib/group-orders/rules.ts`: the most pieces, no broken group, and from how many pieces a group cannot be paid on delivery
+- Jobs with the same picture, cloth and placement are printed from one file (`modules/print-order/together.ts`), named after the lowest place
+- The package of a whole order is put together in the admin's browser (`admin/lib/order-package.ts`): files, work orders, count sheet, labels, CSV
+- `lib/print-board/follow-edit.ts` brings print jobs in line with an edited order. It never cancels the last live job while the order has pieces
+  left: an order without a live job counts as cancelled, in emails and for the money
+- `print_config.group_slots` holds where group pictures go, in mm from the collar; without it `suggestGroupSlot` in shared works it out. Children's
+  shirts are products of their own. The measurements in the seed are estimates
+
 ## Design Templates
 
 Ready-made designs customers start from, edited on the "Mẫu thiết kế" page (`src/admin/routes/design-templates/`) and kept by the `design-template` module.

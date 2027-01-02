@@ -7,6 +7,7 @@ import {
   type PrintConfigMeta,
   type ShirtType,
 } from "@tshirt-platform/shared"
+import { PRODUCTS, type ProductDef } from "./seed-catalog"
 
 export const COLORS = [
   "Trắng",
@@ -30,82 +31,10 @@ export const COLLECTIONS = [
   { title: "Túi vải", handle: "tote" },
 ]
 
-export interface ProductDef {
-  shirtType: ShirtType
-  title: string
-  handle: string
-  description: string
-  category: string
-  collectionHandle: string
-  weight: number
-  priceVnd: number
-  /** SIZES and COLORS when absent */
-  sizes?: string[]
-  colors?: string[]
-}
+export { PRODUCTS, type ProductDef }
 
-export const sizesOf = (product: ProductDef): string[] => product.sizes ?? SIZES
+export const sizesOf = (product: ProductDef): string[] => product.sizes ?? product.kids?.chart.map((r) => r.size) ?? SIZES
 export const colorsOf = (product: ProductDef): string[] => product.colors ?? COLORS
-
-export const PRODUCTS: ProductDef[] = [
-  {
-    shirtType: "tshirt",
-    title: "T-shirt Basic",
-    handle: "tshirt-basic",
-    description:
-      "Áo thun Basic cotton 100%, 180gsm. Thiết kế thoải mái, phù hợp in theo yêu cầu.",
-    category: "T-shirt",
-    collectionHandle: "tshirt",
-    weight: 250,
-    priceVnd: 199000,
-  },
-  {
-    shirtType: "tshirt",
-    title: "T-shirt Premium",
-    handle: "tshirt-premium",
-    description:
-      "Áo thun Premium cotton compact, 220gsm. Chất vải dày dặn, form đẹp, in sắc nét.",
-    category: "T-shirt",
-    collectionHandle: "tshirt",
-    weight: 300,
-    priceVnd: 249000,
-  },
-  {
-    shirtType: "polo",
-    title: "Polo",
-    handle: "polo",
-    description:
-      "Áo Polo cotton pique, 200gsm. Có cổ lịch sự, phù hợp đồng phục và thường ngày.",
-    category: "Polo",
-    collectionHandle: "polo",
-    weight: 280,
-    priceVnd: 299000,
-  },
-  {
-    shirtType: "hoodie",
-    title: "Hoodie",
-    handle: "hoodie",
-    description:
-      "Áo Hoodie cotton fleece, 320gsm. Ấm áp, có mũ trùm, phù hợp mùa đông.",
-    category: "Hoodie",
-    collectionHandle: "hoodie",
-    weight: 500,
-    priceVnd: 399000,
-  },
-  {
-    shirtType: "tote",
-    title: "Túi vải",
-    handle: "tote",
-    description:
-      "Túi vải canvas cotton 340gsm, khổ 35 x 40 cm, quai dài đeo vai. In được hai mặt.",
-    category: "Túi vải",
-    collectionHandle: "tote",
-    weight: 180,
-    priceVnd: 129000,
-    sizes: ["Một cỡ"],
-    colors: ["Kem", "Trắng", "Đen", "Navy"],
-  },
-]
 
 /** "Xám nhạt" becomes XAM-NHAT */
 const skuPart = (text: string): string =>
@@ -152,7 +81,8 @@ export const STARTER_MOCKUPS = {
 }
 
 export function buildPrintConfig(product: ProductDef): PrintConfigMeta {
-  const drop = NECK_DROP_CM[product.shirtType]
+  const { kids } = product
+  const drop = kids ? { front: kids.neckFront, back: kids.neckBack } : NECK_DROP_CM[product.shirtType]
   const meta: PrintConfigMeta = {
     ...DEFAULT_PRINT_CONFIG_META,
     shirt_type: product.shirtType,
@@ -162,7 +92,8 @@ export function buildPrintConfig(product: ProductDef): PrintConfigMeta {
     ...(product.shirtType === "tote"
       ? { size_chart: sizesOf(product).map((size) => panelRow(size, TOTE_CM.width, TOTE_CM.height)) }
       : {}),
-    ...(product.shirtType === "tshirt" ? { mockups: STARTER_MOCKUPS } : {}),
+    ...(kids ? { size_chart: kids.chart } : {}),
+    ...(product.shirtType === "tshirt" && !kids ? { mockups: STARTER_MOCKUPS } : {}),
   }
   return { ...meta, print: suggestPrintSetup(toGarmentMeasurements(meta)) }
 }

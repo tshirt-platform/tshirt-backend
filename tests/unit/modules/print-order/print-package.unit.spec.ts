@@ -10,7 +10,7 @@ const fetchFile = jest.fn(async (url: string) => strToU8(url.endsWith(".json") ?
 const sharpen = jest.fn(async (): ReturnType<Sharpen> => ({ artwork: strToU8("SHARP"), problem: null }))
 const renderFiles = jest.fn(async () => readPrintFiles(renderZip()))
 const build = (over: Partial<Parameters<typeof buildPrintPackage>[0]> = {}) =>
-  buildPrintPackage({ context, itemNo: 1, job, fetchFile, renderFiles, sharpen, ...over })
+  buildPrintPackage({ context, place: { item_no: 1, group: null }, job, fetchFile, renderFiles, sharpen, ...over })
 
 beforeEach(() => jest.clearAllMocks())
 

@@ -18,6 +18,7 @@ export const packageQuerySchema = z.object({
   method: z
     .custom<PrintMethod>(isPrintMethod, { message: `Kiểu in không hợp lệ. Chọn một trong: ${PRINT_METHOD_IDS.join(", ")}.` })
     .optional(),
+  together: z.literal("1").optional(),
 })
 
 export type PrintOrderQuery = z.infer<typeof printOrderQuerySchema>
