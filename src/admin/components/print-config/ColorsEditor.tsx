@@ -1,6 +1,6 @@
 import { Badge, Button, Input, Switch } from "@medusajs/ui"
 import type { GarmentColor } from "@tshirt-platform/shared"
-import { isSold, missingColors } from "../../lib/fabric-colors"
+import { isSold, missingColors, rowFor } from "../../lib/fabric-colors"
 import { MissingColors } from "./MissingColors"
 import { ShadeField } from "./ShadeField"
 
@@ -71,7 +71,7 @@ export function ColorsEditor({ colors, sold, onChange }: Props) {
         <Button
           size="small"
           variant="secondary"
-          onClick={() => onChange([...colors, { name: "", hex: "#FFFFFF", is_dark: false, needs_underbase: true }])}
+          onClick={() => onChange([...colors, rowFor("")])}
         >
           Thêm màu
         </Button>
