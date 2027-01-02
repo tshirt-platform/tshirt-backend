@@ -431,7 +431,7 @@ One design in many sizes, a family with a picture each, or a list of names and n
 | Method | Route | Action |
 |---|---|---|
 | PUT, DELETE | `/store/carts/:id/groups/:groupId` | Put a whole group in the cart in place of what it had; take it out |
-| GET | `/admin/print-orders/:id/package?together=1` | The zip of a job, with the names of files several jobs share |
+| GET | `/admin/print-orders/:id/package?together=1` | The zip of a job, made for every piece printed from the same file |
 
 - `workflows/replace-cart-group.ts` looks the old lines up under the cart's lock, and deletes them without a refresh: an empty cart loses its code
 - Fees for a second side and for names are in group `selling` (Nội dung > Mở bán, giao hàng). `lib/surcharges` works them out from the design and puts
