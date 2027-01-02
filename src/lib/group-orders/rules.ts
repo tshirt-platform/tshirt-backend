@@ -4,6 +4,8 @@ import { extractDesignItems } from "../../workflows/steps/extract-design-data"
 
 export interface GroupLine {
   id?: string
+  title?: string | null
+  product_title?: string | null
   quantity?: unknown
   metadata?: Record<string, unknown> | null
 }
@@ -16,6 +18,22 @@ const tooLarge = (most: number): Refused => ({
 const needsDeposit = (from: number): Refused => ({
   code: "group_needs_deposit", message: `Nhóm từ ${from} cái trở lên phải chuyển khoản hoặc đặt cọc trước. Hãy chọn cách thanh toán khác.`, values: { from },
 })
+
+const withoutDesign = (title: string): Refused => ({
+  code: "design_missing", message: `“${title}” chưa có thiết kế. Hãy bỏ món này khỏi giỏ rồi thiết kế lại.`, values: { title },
+})
+
+/** Why these lines cannot be printed: every product of the shop is sold with a design on it. For a group, `groupRefusal` is asked first */
+export function designRefusal(lines: GroupLine[]): Refused | null {
+  for (const { id = "", metadata, title, product_title } of lines) {
+    try {
+      extractDesignItems({ id: "", items: [{ id, metadata }] })
+    } catch {
+      return withoutDesign(product_title || title || "Món trong giỏ")
+    }
+  }
+  return null
+}
 
 /** The pieces of every group among these lines */
 export function groupsOf(lines: GroupLine[]): Map<string, { members: GroupMember[]; pieces: number }> {
@@ -30,8 +48,8 @@ export function groupsOf(lines: GroupLine[]): Map<string, { members: GroupMember
 }
 
 /**
- * Why these lines cannot be made, or null. A single line without its design would leave the whole order without print
- * jobs, and two pieces in the same place of a group could be packed for the wrong person.
+ * Why these lines cannot be made, or null. A line without its design would not be printed, and two pieces in the same
+ * place of a group could be packed for the wrong person.
  */
 export function groupRefusal(lines: GroupLine[], most: number): Refused | null {
   const grouped = lines.filter((l) => l.metadata?.group !== undefined && l.metadata.group !== null)
